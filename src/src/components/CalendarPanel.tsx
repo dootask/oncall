@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Download,
   Plus,
-  Sparkles,
   Trash2,
   UserPlus,
   X,
@@ -345,19 +344,8 @@ export function CalendarPanel({
             ))}
           </div>
 
-          {/* 右侧操作按钮 */}
+          {/* 右侧操作按钮（导出 Excel；自动排班已统一收口至顶栏右侧主按钮） */}
           <div className="flex flex-wrap items-center gap-2">
-            {user.isAdmin && schedules.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setAutoGenOpen(true)}
-                className="oc-btn-primary"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t('autoSchedule')}</span>
-                <span className="sm:hidden">{t('autoScheduleShort')}</span>
-              </button>
-            ) : null}
             <button
               type="button"
               onClick={handleExportExcel}

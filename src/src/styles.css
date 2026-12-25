@@ -252,7 +252,8 @@
     padding-left: 16px;
     padding-right: var(--capsule-inset, 16px);
     min-height: calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 10px);
-    border-bottom: 1px solid var(--border);
+    background: transparent;
+    border-bottom: none;
     flex-shrink: 0;
   }
 

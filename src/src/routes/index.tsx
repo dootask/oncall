@@ -194,8 +194,8 @@ function OncallWorkspace() {
 
   return (
     <div className="flex min-h-full flex-col">
-      {/* 统一沉浸式顶栏：品牌图标盒 + 分段胶囊轨 + 右侧主题绿主按钮 */}
-      <header className="oc-app-header sticky top-0 z-20 bg-canvas/90 backdrop-blur-md">
+      {/* 统一沉浸式顶栏：通透无底色无底边，品牌图标盒 + 分段胶囊轨 + 右侧主题绿主按钮 */}
+      <header className="oc-app-header">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <CalendarCheck2 className="h-4 w-4" />
