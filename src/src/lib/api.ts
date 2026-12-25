@@ -251,16 +251,19 @@ export const api = {
       method: 'DELETE',
     }),
 
-  // CSV Export
+  // Excel (.xlsx) / CSV Export
   signDownload: (payload: {
     start: string
     end: string
     scheduleId?: string
+    format?: 'xlsx' | 'csv'
   }) =>
-    request<{ downloadUrl: string; filename: string; expiresIn: number }>(
-      '/downloads/sign',
-      { method: 'POST', json: payload },
-    ),
+    request<{
+      downloadUrl: string
+      filename: string
+      format: 'xlsx' | 'csv'
+      expiresIn: number
+    }>('/downloads/sign', { method: 'POST', json: payload }),
 
   // Reminder Settings
   getReminderSettings: () =>

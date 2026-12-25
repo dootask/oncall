@@ -12,9 +12,9 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { AnimatedModal } from '#/components/AnimatedModal'
 import { UserChip } from '#/components/UserChip'
 import { api } from '#/lib/api'
-import { useBackLayer } from '#/lib/back-intercept'
 import { confirmAction, pickDooTaskUsers, showToast } from '#/lib/dootask'
 import { useLocale } from '#/lib/i18n'
 import type {
@@ -28,6 +28,7 @@ import type {
 interface SchedulesPanelProps {
   user: AuthUser
   schedules: Array<ScheduleGroup>
+  createScheduleTrigger?: number
   onRefresh: () => Promise<void>
 }
 
@@ -36,12 +37,26 @@ const COLOR_PRESETS = ['#84c56a', '#2f7ae5', '#f5a524', '#8b5cf6', '#ec4899', '#
 export function SchedulesPanel({
   user,
   schedules,
+  createScheduleTrigger,
   onRefresh,
 }: SchedulesPanelProps) {
   const { t } = useLocale()
   const [editorTarget, setEditorTarget] = useState<
     { mode: 'create' } | { mode: 'edit'; schedule: ScheduleGroup } | null
   >(null)
+  const [lastEditorTarget, setLastEditorTarget] = useState<
+    { mode: 'create' } | { mode: 'edit'; schedule: ScheduleGroup } | null
+  >(null)
+
+  useEffect(() => {
+    if (editorTarget) setLastEditorTarget(editorTarget)
+  }, [editorTarget])
+
+  useEffect(() => {
+    if (createScheduleTrigger && createScheduleTrigger > 0 && user.isAdmin) {
+      setEditorTarget({ mode: 'create' })
+    }
+  }, [createScheduleTrigger, user.isAdmin])
 
   const [reminder, setReminder] = useState<ReminderConfig>({
     enabled: false,
@@ -53,8 +68,6 @@ export function SchedulesPanel({
   const [botReady, setBotReady] = useState(false)
   const [savingReminder, setSavingReminder] = useState(false)
   const [testingReminder, setTestingReminder] = useState(false)
-
-  useBackLayer(Boolean(editorTarget), () => setEditorTarget(null))
 
   const loadReminder = useCallback(async () => {
     if (!user.isAdmin) return
@@ -386,23 +399,37 @@ export function SchedulesPanel({
         </div>
       </section>
 
-      {editorTarget ? (
-        <ScheduleEditorModal
-          initial={
-            editorTarget.mode === 'edit' ? editorTarget.schedule : undefined
-          }
-          onClose={() => setEditorTarget(null)}
-          onSaved={async () => {
-            setEditorTarget(null)
-            await onRefresh()
-          }}
-        />
-      ) : null}
+      <AnimatedModal
+        open={Boolean(editorTarget)}
+        onClose={() => setEditorTarget(null)}
+        variant="drawer"
+        maxWidthClass="max-w-lg"
+      >
+        {lastEditorTarget ? (
+          <ScheduleEditorContent
+            key={
+              lastEditorTarget.mode === 'edit'
+                ? lastEditorTarget.schedule.id
+                : 'create'
+            }
+            initial={
+              lastEditorTarget.mode === 'edit'
+                ? lastEditorTarget.schedule
+                : undefined
+            }
+            onClose={() => setEditorTarget(null)}
+            onSaved={async () => {
+              setEditorTarget(null)
+              await onRefresh()
+            }}
+          />
+        ) : null}
+      </AnimatedModal>
     </div>
   )
 }
 
-function ScheduleEditorModal({
+function ScheduleEditorContent({
   initial,
   onClose,
   onSaved,
@@ -527,13 +554,7 @@ function ScheduleEditorModal({
   }
 
   return (
-    <div className="oc-modal-backdrop" onClick={onClose}>
-      <div
-        role="dialog"
-        data-state="open"
-        className="oc-modal-panel max-w-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
         <div className="flex items-center gap-2 border-b border-separator px-4 py-3">
           <button
             type="button"
@@ -547,7 +568,7 @@ function ScheduleEditorModal({
           </h3>
         </div>
 
-        <div className="space-y-3 overflow-y-auto p-4">
+        <div className="flex flex-1 flex-col space-y-3 overflow-y-auto p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-text-2">
@@ -801,7 +822,6 @@ function ScheduleEditorModal({
             {saving ? t('saving') : t('save')}
           </button>
         </div>
-      </div>
-    </div>
+    </>
   )
 }

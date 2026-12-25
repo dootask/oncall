@@ -12,9 +12,9 @@ import {
   UserPlus,
   X,
 } from 'lucide-react'
+import { AnimatedModal } from '#/components/AnimatedModal'
 import { UserChip } from '#/components/UserChip'
 import { api } from '#/lib/api'
-import { useBackLayer } from '#/lib/back-intercept'
 import {
   addDaysYmd,
   getIsoWeekday,
@@ -45,6 +45,7 @@ interface CalendarPanelProps {
   currentOncall: Array<CurrentOncallEntry>
   initialDate?: string
   initialScheduleId?: string
+  autoGenTrigger?: number
   onRefreshAll: () => Promise<void>
   onOpenSwapForAssignment: (assignment: DutyAssignment) => void
   onOpenHandoverForAssignment: (assignment: DutyAssignment) => void
@@ -58,6 +59,7 @@ export function CalendarPanel({
   currentOncall,
   initialDate,
   initialScheduleId,
+  autoGenTrigger,
   onRefreshAll,
   onOpenSwapForAssignment,
   onOpenHandoverForAssignment,
@@ -74,8 +76,14 @@ export function CalendarPanel({
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
 
-  // Modals
+  // Modals (retain last payload so exit animation renders smoothly)
   const [editModal, setEditModal] = useState<{
+    date: string
+    assignment?: DutyAssignment
+    scheduleId?: string
+    shiftId?: string
+  } | null>(null)
+  const [lastEditModal, setLastEditModal] = useState<{
     date: string
     assignment?: DutyAssignment
     scheduleId?: string
@@ -83,8 +91,15 @@ export function CalendarPanel({
   } | null>(null)
   const [autoGenOpen, setAutoGenOpen] = useState(false)
 
-  useBackLayer(Boolean(editModal), () => setEditModal(null))
-  useBackLayer(autoGenOpen, () => setAutoGenOpen(false))
+  useEffect(() => {
+    if (editModal) setLastEditModal(editModal)
+  }, [editModal])
+
+  useEffect(() => {
+    if (autoGenTrigger && autoGenTrigger > 0) {
+      setAutoGenOpen(true)
+    }
+  }, [autoGenTrigger])
 
   const dateRange = useMemo(() => {
     if (viewMode === 'week') {
@@ -155,7 +170,7 @@ export function CalendarPanel({
     }
   }
 
-  const handleExportCsv = async () => {
+  const handleExportExcel = async () => {
     setExporting(true)
     try {
       const res = await api.signDownload({
@@ -163,6 +178,7 @@ export function CalendarPanel({
         end: dateRange.end,
         scheduleId:
           selectedScheduleId !== 'all' ? selectedScheduleId : undefined,
+        format: 'xlsx',
       })
       await downloadDooTaskFile(res.downloadUrl, res.filename)
     } catch (err) {
@@ -344,12 +360,12 @@ export function CalendarPanel({
             ) : null}
             <button
               type="button"
-              onClick={handleExportCsv}
+              onClick={handleExportExcel}
               disabled={exporting}
               className="oc-btn-secondary"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>{exporting ? t('exporting') : t('exportCsv')}</span>
+              <span>{exporting ? t('exporting') : t('exportExcel')}</span>
             </button>
           </div>
         </div>
@@ -611,31 +627,42 @@ export function CalendarPanel({
         </div>
       </section>
 
-      {/* 单日排班编辑 / 快捷操作弹窗 */}
-      {editModal ? (
-        <DayOverrideModal
-          user={user}
-          schedules={schedules}
-          initial={editModal}
-          onClose={() => setEditModal(null)}
-          onSaved={async () => {
-            setEditModal(null)
-            await Promise.all([loadAssignments(), onRefreshAll()])
-          }}
-          onRequestSwap={(asgn) => {
-            setEditModal(null)
-            onOpenSwapForAssignment(asgn)
-          }}
-          onWriteHandover={(asgn) => {
-            setEditModal(null)
-            onOpenHandoverForAssignment(asgn)
-          }}
-        />
-      ) : null}
+      {/* 单日排班编辑 / 快捷操作弹窗（带平滑进出场过渡） */}
+      <AnimatedModal
+        open={Boolean(editModal)}
+        onClose={() => setEditModal(null)}
+        maxWidthClass="max-w-md"
+      >
+        {lastEditModal ? (
+          <DayOverrideModalContent
+            key={`${lastEditModal.date}-${lastEditModal.assignment?.id ?? lastEditModal.shiftId ?? 'new'}`}
+            user={user}
+            schedules={schedules}
+            initial={lastEditModal}
+            onClose={() => setEditModal(null)}
+            onSaved={async () => {
+              setEditModal(null)
+              await Promise.all([loadAssignments(), onRefreshAll()])
+            }}
+            onRequestSwap={(asgn) => {
+              setEditModal(null)
+              onOpenSwapForAssignment(asgn)
+            }}
+            onWriteHandover={(asgn) => {
+              setEditModal(null)
+              onOpenHandoverForAssignment(asgn)
+            }}
+          />
+        ) : null}
+      </AnimatedModal>
 
-      {/* 一键自动排班弹窗 */}
-      {autoGenOpen ? (
-        <AutoGenerateModal
+      {/* 一键自动排班弹窗（带平滑进出场过渡） */}
+      <AnimatedModal
+        open={autoGenOpen}
+        onClose={() => setAutoGenOpen(false)}
+        maxWidthClass="max-w-lg"
+      >
+        <AutoGenerateModalContent
           schedules={schedules}
           defaultScheduleId={
             selectedScheduleId !== 'all'
@@ -648,12 +675,12 @@ export function CalendarPanel({
             await Promise.all([loadAssignments(), onRefreshAll()])
           }}
         />
-      ) : null}
+      </AnimatedModal>
     </div>
   )
 }
 
-function DayOverrideModal({
+function DayOverrideModalContent({
   user,
   schedules,
   initial,
@@ -790,13 +817,7 @@ function DayOverrideModal({
       existing.backupUserId === user.userid)
 
   return (
-    <div className="oc-modal-backdrop" onClick={onClose}>
-      <div
-        role="dialog"
-        data-state="open"
-        className="oc-modal-panel max-w-md"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
         <div className="flex items-center justify-between border-b border-separator px-4 py-3">
           <div className="flex items-center gap-2">
             <button
@@ -1063,12 +1084,11 @@ function DayOverrideModal({
             </div>
           </div>
         ) : null}
-      </div>
-    </div>
+    </>
   )
 }
 
-function AutoGenerateModal({
+function AutoGenerateModalContent({
   schedules,
   defaultScheduleId,
   onClose,
@@ -1159,13 +1179,7 @@ function AutoGenerateModal({
   }
 
   return (
-    <div className="oc-modal-backdrop" onClick={onClose}>
-      <div
-        role="dialog"
-        data-state="open"
-        className="oc-modal-panel max-w-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
         <div className="flex items-center justify-between border-b border-separator px-4 py-3">
           <div className="flex items-center gap-2">
             <button
@@ -1351,7 +1365,6 @@ function AutoGenerateModal({
             {t('applyBtn')}
           </button>
         </div>
-      </div>
-    </div>
+    </>
   )
 }

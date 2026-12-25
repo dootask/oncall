@@ -245,43 +245,28 @@
   .oc-app-header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
-    padding-top: var(--capsule-top);
+    padding-top: var(--capsule-top, 12px);
     padding-bottom: 10px;
     padding-left: 16px;
-    padding-right: var(--capsule-inset);
-    min-height: calc(var(--capsule-top) + var(--capsule-height) + 10px);
+    padding-right: var(--capsule-inset, 16px);
+    min-height: calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 10px);
+    border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
 
   @media (min-width: 768px) {
     .oc-app-header {
       padding-left: 24px;
-      padding-bottom: 12px;
-      min-height: calc(var(--capsule-top) + var(--capsule-height) + 12px);
     }
-  }
-
-  /* 顶栏按钮严格对齐宿主胶囊高度，避免移动端撑偏中线 */
-  .oc-header-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: var(--capsule-height);
-    padding: 0 12px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 500;
-    border: 0;
-    flex-shrink: 0;
-    transition: background-color 150ms ease, color 150ms ease;
   }
 
   .oc-safe-bottom {
     padding-bottom: calc(20px + var(--safe-bottom));
   }
 
+  /* 居中弹窗：遮罩淡入淡出 + 弹窗缩放微移过渡 */
   .oc-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -291,6 +276,15 @@
     justify-content: center;
     padding: calc(16px + var(--overlay-top)) 16px calc(16px + var(--safe-area-bottom));
     background-color: var(--mask);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0;
+    transition: opacity 160ms ease-in;
+  }
+
+  .oc-modal-backdrop[data-state='open'] {
+    opacity: 1;
+    transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .oc-modal-panel {
@@ -302,6 +296,67 @@
     border-radius: 16px;
     background-color: var(--overlay);
     box-shadow: var(--overlay-shadow);
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+    transition:
+      opacity 150ms ease-in,
+      transform 150ms ease-in;
+  }
+
+  .oc-modal-panel[data-state='open'] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* 右侧抽屉：遮罩淡入淡出 + 抽屉水平滑入滑出 */
+  .oc-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: flex-end;
+    background-color: var(--mask);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0;
+    transition: opacity 160ms ease-in;
+  }
+
+  .oc-drawer-backdrop[data-state='open'] {
+    opacity: 1;
+    transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .oc-drawer-panel {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--overlay);
+    box-shadow: var(--drawer-shadow);
+    padding-top: var(--overlay-top);
+    padding-bottom: var(--safe-area-bottom);
+    transform: translateX(100%);
+    transition: transform 180ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  .oc-drawer-panel[data-state='open'] {
+    transform: translateX(0);
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .oc-modal-backdrop,
+    .oc-modal-panel,
+    .oc-drawer-backdrop,
+    .oc-drawer-panel {
+      transition: none !important;
+      transform: none !important;
+    }
   }
 
   .oc-input {

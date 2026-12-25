@@ -16,7 +16,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     delete: '删除',
     edit: '编辑',
     close: '关闭',
-    exportCsv: '导出 CSV',
+    exportExcel: '导出 Excel',
     exporting: '导出中...',
     // On-call now
     oncallNowTitle: '当前当班',
@@ -184,7 +184,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     delete: 'Delete',
     edit: 'Edit',
     close: 'Close',
-    exportCsv: 'Export CSV',
+    exportExcel: 'Export Excel',
     exporting: 'Exporting...',
     oncallNowTitle: 'On-Call Now',
     primaryRole: 'Primary',

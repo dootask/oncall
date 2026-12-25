@@ -16,6 +16,7 @@ import {
 } from '#/lib/dootask-server'
 import {
   buildCsv,
+  buildScheduleXlsx,
   consumeShortDownload,
   createShortDownload,
 } from '#/lib/downloads'
@@ -685,18 +686,23 @@ export async function handleDeleteHandover(
 }
 
 // ============================================================
-// CSV Export (short-lived download token, never token in URL)
+// Excel (.xlsx) / CSV Export (short-lived download token, never token in URL)
 // ============================================================
 
 export async function handleSignDownload(request: Request): Promise<Response> {
   const user = await requireUser(request)
   if (user instanceof Response) return user
 
+  const url = new URL(request.url)
   const body = await readJson<{
     start?: string
     end?: string
     scheduleId?: string
+    format?: 'xlsx' | 'csv'
   }>(request)
+
+  const formatParam = body?.format ?? url.searchParams.get('format')
+  const format: 'xlsx' | 'csv' = formatParam === 'csv' ? 'csv' : 'xlsx'
 
   const today = todayYmd()
   const ws = getWeekStart(today)
@@ -706,43 +712,63 @@ export async function handleSignDownload(request: Request): Promise<Response> {
   const scheduleId = body?.scheduleId || undefined
 
   const rows = listAssignments({ startDate: start, endDate: end, scheduleId })
-  const csv = buildCsv(
-    [
-      '日期',
-      '排班组',
-      '班次',
-      '班次时段',
-      '主值班人',
-      '备值班人',
-      '来源',
-      '备注',
-    ],
-    rows.map((r) => [
-      r.dutyDate,
-      r.scheduleName ?? '',
-      r.shiftName ?? '',
-      r.startTime && r.endTime ? `${r.startTime}-${r.endTime}` : '',
-      r.primaryName,
-      r.backupName || '-',
-      r.source === 'auto'
-        ? '自动轮转'
-        : r.source === 'swap'
-          ? '换班/代班'
-          : '手动调整',
-      r.note,
-    ]),
-  )
 
-  const filename = `oncall-schedule-${start}_${end}.csv`
+  if (format === 'csv') {
+    const csv = buildCsv(
+      [
+        '日期',
+        '排班组',
+        '班次',
+        '班次时段',
+        '主值班人',
+        '备值班人',
+        '来源',
+        '备注',
+      ],
+      rows.map((r) => [
+        r.dutyDate,
+        r.scheduleName ?? '',
+        r.shiftName ?? '',
+        r.startTime && r.endTime ? `${r.startTime}-${r.endTime}` : '',
+        r.primaryName,
+        r.backupName || '-',
+        r.source === 'auto'
+          ? '自动轮转'
+          : r.source === 'swap'
+            ? '换班/代班'
+            : '手动调整',
+        r.note,
+      ]),
+    )
+
+    const filename = `oncall-schedule-${start}_${end}.csv`
+    const token = createShortDownload({
+      filename,
+      contentType: 'text/csv; charset=utf-8',
+      content: csv,
+    })
+
+    return Response.json({
+      downloadUrl: `/apps/oncall/api/downloads/${token}`,
+      filename,
+      format: 'csv',
+      expiresIn: 60,
+    })
+  }
+
+  const buffer = await buildScheduleXlsx(rows)
+  const filename = `oncall-schedule-${start}_${end}.xlsx`
   const token = createShortDownload({
     filename,
-    contentType: 'text/csv; charset=utf-8',
-    content: csv,
+    contentType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    content: buffer,
   })
 
   return Response.json({
     downloadUrl: `/apps/oncall/api/downloads/${token}`,
     filename,
+    format: 'xlsx',
     expiresIn: 60,
   })
 }
@@ -752,7 +778,11 @@ export function handleConsumeDownload(token: string): Response {
   if (!payload) {
     return notFound('下载链接无效或已过期')
   }
-  return new Response(payload.content, {
+  const body =
+    typeof payload.content === 'string'
+      ? payload.content
+      : new Uint8Array(payload.content)
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': payload.contentType,

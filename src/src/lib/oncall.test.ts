@@ -9,10 +9,12 @@ import {
 import {
   handleApproveSwap,
   handleAutoGenerate,
+  handleConsumeDownload,
   handleCreateSchedule,
   handleCreateSwap,
   handleCurrentOncall,
   handleGetReminderSettings,
+  handleSignDownload,
   handleUpsertAssignment,
 } from '#/lib/handlers/oncall'
 import { runReminderCheck } from '#/lib/reminder-job'
@@ -509,5 +511,115 @@ describe('oncall core business logic', () => {
     const r2 = await runReminderCheck(new Date(2026, 5, 10, 8, 35))
     expect(r2.due).toBe(false)
     expect(r2.sentCount).toBe(0)
+  })
+
+  it('exports a valid .xlsx workbook with PK zip header and two sheets (排班明细 + 值班统计汇总)', async () => {
+    const sched = createSchedule(
+      {
+        slug: 'xlsx-ops',
+        name: '线上运维 On-Call',
+        shifts: [{ name: '全天值守', startTime: '00:00', endTime: '24:00' }],
+        members: [
+          { userid: 101, userName: '张三' },
+          { userid: 102, userName: '李四' },
+        ],
+      },
+      1,
+    )
+
+    upsertAssignment({
+      scheduleId: sched.id,
+      shiftId: sched.shifts[0].id,
+      dutyDate: '2026-07-01',
+      primaryUserId: 101,
+      primaryName: '张三',
+      backupUserId: 102,
+      backupName: '李四',
+      note: '发版窗口',
+      source: 'auto',
+    })
+    upsertAssignment({
+      scheduleId: sched.id,
+      shiftId: sched.shifts[0].id,
+      dutyDate: '2026-07-02',
+      primaryUserId: 101,
+      primaryName: '张三',
+      backupUserId: 102,
+      backupName: '李四',
+      source: 'manual',
+    })
+
+    // 1. Default export returns signed .xlsx download
+    const signRes = await handleSignDownload(
+      makeRequest('http://localhost/apps/oncall/api/downloads/sign', {
+        method: 'POST',
+        token: MEMBER_A_TOKEN,
+        body: { start: '2026-07-01', end: '2026-07-02', scheduleId: sched.id },
+      }),
+    )
+    expect(signRes.status).toBe(200)
+    const signJson = (await signRes.json()) as {
+      downloadUrl: string
+      filename: string
+      format: string
+    }
+    expect(signJson.format).toBe('xlsx')
+    expect(signJson.filename).toBe('oncall-schedule-2026-07-01_2026-07-02.xlsx')
+
+    const token = signJson.downloadUrl.split('/').pop()!
+    const dlRes = handleConsumeDownload(token)
+    expect(dlRes.status).toBe(200)
+    expect(dlRes.headers.get('content-type')).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+    const buf = Buffer.from(await dlRes.arrayBuffer())
+    // Verify PK zip signature (0x50 0x4b)
+    expect(buf[0]).toBe(0x50)
+    expect(buf[1]).toBe(0x4b)
+
+    // Parse with SheetJS and verify both sheets & aggregated counts
+    const mod = (await import('xlsx')) as unknown as Record<string, unknown>
+    const XLSX = (mod.default ?? mod) as typeof import('xlsx')
+    const wb = XLSX.read(buf, { type: 'buffer' })
+    expect(wb.SheetNames).toEqual(['排班明细', '值班统计汇总'])
+
+    const detailRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+      wb.Sheets['排班明细'],
+    )
+    expect(detailRows).toHaveLength(2)
+    expect(detailRows[0]['日期']).toBe('2026-07-01')
+    expect(detailRows[0]['主值班人']).toBe('张三')
+    expect(detailRows[0]['备值班人']).toBe('李四')
+    expect(detailRows[0]['备注']).toBe('发版窗口')
+
+    const summaryRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+      wb.Sheets['值班统计汇总'],
+    )
+    expect(summaryRows).toHaveLength(2)
+    const zhang = summaryRows.find((r) => r['成员'] === '张三')
+    const li = summaryRows.find((r) => r['成员'] === '李四')
+    expect(zhang?.['主值班次数']).toBe(2)
+    expect(zhang?.['备值班次数']).toBe(0)
+    expect(zhang?.['合计次数']).toBe(2)
+    expect(li?.['主值班次数']).toBe(0)
+    expect(li?.['备值班次数']).toBe(2)
+    expect(li?.['合计次数']).toBe(2)
+
+    // 2. Backwards-compatible ?format=csv still works
+    const csvSign = await handleSignDownload(
+      makeRequest('http://localhost/apps/oncall/api/downloads/sign?format=csv', {
+        method: 'POST',
+        token: MEMBER_A_TOKEN,
+        body: { start: '2026-07-01', end: '2026-07-02', scheduleId: sched.id },
+      }),
+    )
+    const csvJson = (await csvSign.json()) as {
+      downloadUrl: string
+      filename: string
+      format: string
+    }
+    expect(csvJson.format).toBe('csv')
+    expect(csvJson.filename.endsWith('.csv')).toBe(true)
   })
 })

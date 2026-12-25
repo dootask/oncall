@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ArrowLeftRight, Calendar, Users } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Calendar,
+  CalendarCheck2,
+  Plus,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import { CalendarPanel } from '#/components/CalendarPanel'
 import { SchedulesPanel } from '#/components/SchedulesPanel'
 import { SwapsHandoverPanel } from '#/components/SwapsHandoverPanel'
@@ -42,6 +49,11 @@ function OncallWorkspace() {
     useState<DutyAssignment | null>(null)
   const [prefillHandoverAssignment, setPrefillHandoverAssignment] =
     useState<DutyAssignment | null>(null)
+
+  // Header primary CTA triggers
+  const [autoGenTrigger, setAutoGenTrigger] = useState(0)
+  const [createSwapTrigger, setCreateSwapTrigger] = useState(0)
+  const [createScheduleTrigger, setCreateScheduleTrigger] = useState(0)
 
   // 启动时消费一次 URL 深链参数（?tab=...&date=...&schedule=...），随后 replaceState 清理
   useEffect(() => {
@@ -121,19 +133,81 @@ function OncallWorkspace() {
     { key: 'schedules', label: t('tabSchedules'), icon: Users },
   ]
 
+  const isAdmin = Boolean(me?.user.isAdmin)
+
+  const renderHeaderAction = () => {
+    if (!me) return null
+    if (activeTab === 'calendar') {
+      if (isAdmin && schedules.length > 0) {
+        return (
+          <button
+            type="button"
+            onClick={() => setAutoGenTrigger((n) => n + 1)}
+            className="inline-flex h-[var(--capsule-height,30px)] shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-brand-hover md:h-8"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{t('autoSchedule')}</span>
+            <span className="sm:hidden">{t('autoScheduleShort')}</span>
+          </button>
+        )
+      }
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('swaps')
+            setCreateSwapTrigger((n) => n + 1)
+          }}
+          className="inline-flex h-[var(--capsule-height,30px)] shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-brand-hover md:h-8"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>{t('newSwapBtn')}</span>
+        </button>
+      )
+    }
+    if (activeTab === 'swaps') {
+      return (
+        <button
+          type="button"
+          onClick={() => setCreateSwapTrigger((n) => n + 1)}
+          className="inline-flex h-[var(--capsule-height,30px)] shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-brand-hover md:h-8"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>{t('newSwapBtn')}</span>
+        </button>
+      )
+    }
+    if (activeTab === 'schedules' && isAdmin) {
+      return (
+        <button
+          type="button"
+          onClick={() => setCreateScheduleTrigger((n) => n + 1)}
+          className="inline-flex h-[var(--capsule-height,30px)] shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-brand-hover md:h-8"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>{t('newScheduleBtn')}</span>
+        </button>
+      )
+    }
+    return null
+  }
+
   return (
     <div className="flex min-h-full flex-col">
-      {/* 沉浸式顶栏：严格对齐宿主胶囊中线，无冗余控件，无手动语言切换 */}
+      {/* 统一沉浸式顶栏：品牌图标盒 + 分段胶囊轨 + 右侧主题绿主按钮 */}
       <header className="oc-app-header sticky top-0 z-20 bg-canvas/90 backdrop-blur-md">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <h1 className="truncate text-base font-semibold text-foreground md:text-lg">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <CalendarCheck2 className="h-4 w-4" />
+          </span>
+          <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
             {t('appTitle')}
           </h1>
 
-          {/* 桌面端一级 Tab 放在顶栏同一行，高度对齐 --capsule-height */}
+          {/* 桌面端一级页签：统一分段胶囊轨，激活态白底轻阴影 */}
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-1 md:flex"
+            className="ml-2 hidden items-center gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5 md:inline-flex"
           >
             {tabs.map((tb) => {
               const Icon = tb.icon
@@ -143,22 +217,16 @@ function OncallWorkspace() {
                   key={tb.key}
                   type="button"
                   onClick={() => setActiveTab(tb.key)}
-                  className={`oc-header-btn ${
+                  className={`inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] transition-all duration-150 ${
                     active
-                      ? 'bg-brand text-white'
-                      : 'bg-fill text-text-2 oc-hover-fill'
+                      ? 'bg-background font-semibold text-foreground shadow-xs'
+                      : 'font-medium text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{tb.label}</span>
                   {tb.badge && tb.badge > 0 ? (
-                    <span
-                      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${
-                        active
-                          ? 'bg-white/25 text-white'
-                          : 'bg-danger text-white'
-                      }`}
-                    >
+                    <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none tabular-nums text-white">
                       {tb.badge}
                     </span>
                   ) : null}
@@ -167,11 +235,16 @@ function OncallWorkspace() {
             })}
           </nav>
         </div>
+
+        {/* 右侧主操作按钮（紧邻宿主胶囊左侧，不遮挡胶囊） */}
+        <div className="flex shrink-0 items-center gap-2">
+          {renderHeaderAction()}
+        </div>
       </header>
 
-      {/* 移动端紧凑 3-Tab 分段条（零横向溢出） */}
-      <div className="px-4 pb-3 md:hidden">
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-fill p-1">
+      {/* 移动端紧凑横排分段栏（< 768px） */}
+      <div className="px-4 pt-2.5 pb-1 md:hidden">
+        <div className="grid grid-cols-3 gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5">
           {tabs.map((tb) => {
             const active = activeTab === tb.key
             return (
@@ -179,15 +252,15 @@ function OncallWorkspace() {
                 key={tb.key}
                 type="button"
                 onClick={() => setActiveTab(tb.key)}
-                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] transition-all duration-150 ${
                   active
-                    ? 'bg-segment text-foreground shadow-xs'
-                    : 'text-text-2'
+                    ? 'bg-background font-semibold text-foreground shadow-xs'
+                    : 'font-medium text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <span className="truncate">{tb.label}</span>
                 {tb.badge && tb.badge > 0 ? (
-                  <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
+                  <span className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none tabular-nums text-white">
                     {tb.badge}
                   </span>
                 ) : null}
@@ -198,7 +271,7 @@ function OncallWorkspace() {
       </div>
 
       {/* 主体内容 */}
-      <main className="oc-safe-bottom mx-auto w-full max-w-6xl flex-1 px-4 md:px-6">
+      <main className="oc-safe-bottom mx-auto w-full max-w-6xl flex-1 px-4 pt-3 md:px-6 md:pt-4">
         {!me ? (
           <div className="space-y-3 py-4">
             <div className="h-28 animate-pulse rounded-2xl bg-block" />
@@ -211,6 +284,7 @@ function OncallWorkspace() {
             currentOncall={currentOncall}
             initialDate={initialDate}
             initialScheduleId={initialScheduleId}
+            autoGenTrigger={autoGenTrigger}
             onRefreshAll={refreshCore}
             onOpenSwapForAssignment={(asgn) => {
               setPrefillSwapAssignment(asgn)
@@ -227,6 +301,7 @@ function OncallWorkspace() {
             schedules={schedules}
             prefillSwapAssignment={prefillSwapAssignment}
             prefillHandoverAssignment={prefillHandoverAssignment}
+            createSwapTrigger={createSwapTrigger}
             onClearPrefill={() => {
               setPrefillSwapAssignment(null)
               setPrefillHandoverAssignment(null)
@@ -238,6 +313,7 @@ function OncallWorkspace() {
           <SchedulesPanel
             user={me.user}
             schedules={schedules}
+            createScheduleTrigger={createScheduleTrigger}
             onRefresh={refreshCore}
           />
         )}

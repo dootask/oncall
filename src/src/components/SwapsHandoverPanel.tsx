@@ -11,9 +11,9 @@ import {
   UserPlus,
   X,
 } from 'lucide-react'
+import { AnimatedModal } from '#/components/AnimatedModal'
 import { UserChip } from '#/components/UserChip'
 import { api } from '#/lib/api'
-import { useBackLayer } from '#/lib/back-intercept'
 import { addDaysYmd, todayYmd } from '#/lib/dates'
 import {
   addDooTaskTaskSafe,
@@ -39,6 +39,7 @@ interface SwapsHandoverPanelProps {
   schedules: Array<ScheduleGroup>
   prefillSwapAssignment?: DutyAssignment | null
   prefillHandoverAssignment?: DutyAssignment | null
+  createSwapTrigger?: number
   onClearPrefill: () => void
   onPendingCountChange: (count: number) => void
   onScheduleMutated: () => Promise<void>
@@ -49,6 +50,7 @@ export function SwapsHandoverPanel({
   schedules,
   prefillSwapAssignment,
   prefillHandoverAssignment,
+  createSwapTrigger,
   onClearPrefill,
   onPendingCountChange,
   onScheduleMutated,
@@ -62,14 +64,11 @@ export function SwapsHandoverPanel({
   const [swapModalOpen, setSwapModalOpen] = useState(false)
   const [handoverModalOpen, setHandoverModalOpen] = useState(false)
 
-  useBackLayer(swapModalOpen, () => {
-    setSwapModalOpen(false)
-    onClearPrefill()
-  })
-  useBackLayer(handoverModalOpen, () => {
-    setHandoverModalOpen(false)
-    onClearPrefill()
-  })
+  useEffect(() => {
+    if (createSwapTrigger && createSwapTrigger > 0) {
+      setSwapModalOpen(true)
+    }
+  }, [createSwapTrigger])
 
   useEffect(() => {
     if (prefillSwapAssignment) {
@@ -552,9 +551,16 @@ export function SwapsHandoverPanel({
         )}
       </section>
 
-      {/* 发起换班 / 代班弹窗 */}
-      {swapModalOpen ? (
-        <CreateSwapModal
+      {/* 发起换班 / 代班弹窗（带平滑进出场过渡） */}
+      <AnimatedModal
+        open={swapModalOpen}
+        onClose={() => {
+          setSwapModalOpen(false)
+          onClearPrefill()
+        }}
+        maxWidthClass="max-w-md"
+      >
+        <CreateSwapModalContent
           user={user}
           schedules={schedules}
           prefillAssignment={prefillSwapAssignment ?? null}
@@ -568,11 +574,18 @@ export function SwapsHandoverPanel({
             await loadData()
           }}
         />
-      ) : null}
+      </AnimatedModal>
 
-      {/* 新建交接单弹窗 */}
-      {handoverModalOpen ? (
-        <CreateHandoverModal
+      {/* 新建交接单弹窗（带平滑进出场过渡） */}
+      <AnimatedModal
+        open={handoverModalOpen}
+        onClose={() => {
+          setHandoverModalOpen(false)
+          onClearPrefill()
+        }}
+        maxWidthClass="max-w-lg"
+      >
+        <CreateHandoverModalContent
           schedules={schedules}
           prefillAssignment={prefillHandoverAssignment ?? null}
           onClose={() => {
@@ -585,12 +598,12 @@ export function SwapsHandoverPanel({
             await loadData()
           }}
         />
-      ) : null}
+      </AnimatedModal>
     </div>
   )
 }
 
-function CreateSwapModal({
+function CreateSwapModalContent({
   user,
   schedules,
   prefillAssignment,
@@ -717,13 +730,7 @@ function CreateSwapModal({
   }
 
   return (
-    <div className="oc-modal-backdrop" onClick={onClose}>
-      <div
-        role="dialog"
-        data-state="open"
-        className="oc-modal-panel max-w-md"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
         <div className="flex items-center gap-2 border-b border-separator px-4 py-3">
           <button
             type="button"
@@ -893,12 +900,11 @@ function CreateSwapModal({
             {saving ? t('saving') : t('confirm')}
           </button>
         </div>
-      </div>
-    </div>
+    </>
   )
 }
 
-function CreateHandoverModal({
+function CreateHandoverModalContent({
   schedules,
   prefillAssignment,
   onClose,
@@ -955,13 +961,7 @@ function CreateHandoverModal({
   }
 
   return (
-    <div className="oc-modal-backdrop" onClick={onClose}>
-      <div
-        role="dialog"
-        data-state="open"
-        className="oc-modal-panel max-w-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
         <div className="flex items-center gap-2 border-b border-separator px-4 py-3">
           <button
             type="button"
@@ -1119,7 +1119,6 @@ function CreateHandoverModal({
             {saving ? t('saving') : t('save')}
           </button>
         </div>
-      </div>
-    </div>
+    </>
   )
 }
