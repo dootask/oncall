@@ -1,0 +1,18 @@
+name:
+  en: On-Call & Shift Center
+  zh: 值班排班与轮值中心
+description:
+  en: Manage multi-team on-call schedules, automated rotation, shift swaps, handover logs with one-click DooTask task creation, bot reminders, and an open current-oncall query API.
+  zh: 面向团队的值班排班与轮值管理插件，支持多排班组与班次模板、一键自动轮转、自助换班/代班审批、值班交接单一键转 DooTask 任务、机器人值班提醒及当前值班人开放查询接口。
+author: kuaifan
+website: https://www.dootask.com/
+github: https://github.com/dootask/oncall
+tags:
+  - 值班
+  - 排班
+  - 轮值
+  - oncall
+  - shift
+categories:
+  - project
+  - productivity

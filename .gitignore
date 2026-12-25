@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.tar.gz
+*.log
+src/node_modules/
+src/.output/
+src/.nitro/
+src/.vinxi/
+src/.tanstack/
+src/dist/
+src/data/
+*.db
+*.db-wal
+*.db-shm
