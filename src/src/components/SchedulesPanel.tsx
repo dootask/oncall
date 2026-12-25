@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatedModal } from '#/components/AnimatedModal'
+import { AppSelect } from '#/components/ui/AppSelect'
 import { UserChip } from '#/components/UserChip'
 import { api } from '#/lib/api'
 import { confirmAction, pickDooTaskUsers, showToast } from '#/lib/dootask'
@@ -304,19 +305,19 @@ export function SchedulesPanel({
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('reminderModeLabel')}
               </label>
-              <select
-                className="oc-input"
+              <AppSelect
                 value={reminder.mode}
-                onChange={(e) =>
+                options={[
+                  { value: 'daily', label: t('reminderModeDaily') },
+                  { value: 'before_shift', label: t('reminderModeBefore') },
+                ]}
+                onValueChange={(val) =>
                   setReminder((prev) => ({
                     ...prev,
-                    mode: e.target.value as ReminderMode,
+                    mode: val as ReminderMode,
                   }))
                 }
-              >
-                <option value="daily">{t('reminderModeDaily')}</option>
-                <option value="before_shift">{t('reminderModeBefore')}</option>
-              </select>
+              />
             </div>
 
             {reminder.mode === 'daily' ? (
@@ -631,16 +632,14 @@ function ScheduleEditorContent({
               <label className="mb-1 block text-xs font-medium text-text-2">
                 轮转周期
               </label>
-              <select
-                className="oc-input"
+              <AppSelect
                 value={rotationType}
-                onChange={(e) =>
-                  setRotationType(e.target.value as RotationType)
-                }
-              >
-                <option value="weekly">{t('rotationWeekly')}</option>
-                <option value="daily">{t('rotationDaily')}</option>
-              </select>
+                options={[
+                  { value: 'weekly', label: t('rotationWeekly') },
+                  { value: 'daily', label: t('rotationDaily') },
+                ]}
+                onValueChange={(val) => setRotationType(val as RotationType)}
+              />
             </div>
           </div>
 

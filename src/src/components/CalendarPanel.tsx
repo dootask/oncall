@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatedModal } from '#/components/AnimatedModal'
+import { AppSelect } from '#/components/ui/AppSelect'
 import { UserChip } from '#/components/UserChip'
 import { api } from '#/lib/api'
 import {
@@ -854,41 +855,34 @@ function DayOverrideModalContent({
                   <label className="mb-1 block text-xs font-medium text-text-2">
                     {t('scheduleGroupLabel')}
                   </label>
-                  <select
-                    className="oc-input"
+                  <AppSelect
                     value={scheduleId}
                     disabled={Boolean(existing)}
-                    onChange={(e) => {
-                      const nextId = e.target.value
+                    options={schedules.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                    }))}
+                    onValueChange={(nextId) => {
                       setScheduleId(nextId)
                       const sc = schedules.find((s) => s.id === nextId)
                       setShiftId(sc?.shifts[0]?.id || '')
                     }}
-                  >
-                    {schedules.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-2">
                     {t('shiftTemplateLabel')}
                   </label>
-                  <select
-                    className="oc-input"
+                  <AppSelect
                     value={shiftId}
                     disabled={Boolean(existing)}
-                    onChange={(e) => setShiftId(e.target.value)}
-                  >
-                    {(activeSchedule?.shifts ?? []).map((sh) => (
-                      <option key={sh.id} value={sh.id}>
-                        {sh.name} ({sh.startTime}-{sh.endTime})
-                      </option>
-                    ))}
-                  </select>
+                    options={(activeSchedule?.shifts ?? []).map((sh) => ({
+                      value: sh.id,
+                      label: `${sh.name} (${sh.startTime}-${sh.endTime})`,
+                    }))}
+                    onValueChange={(val) => setShiftId(val)}
+                  />
                 </div>
               </div>
 
@@ -898,11 +892,29 @@ function DayOverrideModalContent({
                   {t('primaryMemberLabel')}
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    className="oc-input flex-1"
-                    value={primaryUser?.userid ?? ''}
-                    onChange={(e) => {
-                      const uid = Number(e.target.value)
+                  <AppSelect
+                    className="flex-1"
+                    value={primaryUser ? String(primaryUser.userid) : ''}
+                    options={[
+                      { value: '', label: '--' },
+                      ...(activeSchedule?.members ?? []).map((m) => ({
+                        value: String(m.userid),
+                        label: `${m.userName} (#${m.userid})`,
+                      })),
+                      ...(primaryUser &&
+                      !(activeSchedule?.members ?? []).some(
+                        (m) => m.userid === primaryUser.userid,
+                      )
+                        ? [
+                            {
+                              value: String(primaryUser.userid),
+                              label: `${primaryUser.userName} (#${primaryUser.userid})`,
+                            },
+                          ]
+                        : []),
+                    ]}
+                    onValueChange={(val) => {
+                      const uid = Number(val)
                       const m = activeSchedule?.members.find(
                         (x) => x.userid === uid,
                       )
@@ -914,22 +926,7 @@ function DayOverrideModalContent({
                         })
                       }
                     }}
-                  >
-                    <option value="">--</option>
-                    {(activeSchedule?.members ?? []).map((m) => (
-                      <option key={m.userid} value={m.userid}>
-                        {m.userName} (#{m.userid})
-                      </option>
-                    ))}
-                    {primaryUser &&
-                    !(activeSchedule?.members ?? []).some(
-                      (m) => m.userid === primaryUser.userid,
-                    ) ? (
-                      <option value={primaryUser.userid}>
-                        {primaryUser.userName} (#{primaryUser.userid})
-                      </option>
-                    ) : null}
-                  </select>
+                  />
                   <button
                     type="button"
                     onClick={() => void handlePickUser('primary')}
@@ -947,11 +944,29 @@ function DayOverrideModalContent({
                   {t('backupMemberLabel')}
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    className="oc-input flex-1"
-                    value={backupUser?.userid ?? ''}
-                    onChange={(e) => {
-                      const uid = Number(e.target.value)
+                  <AppSelect
+                    className="flex-1"
+                    value={backupUser ? String(backupUser.userid) : ''}
+                    options={[
+                      { value: '', label: t('clearMember') },
+                      ...(activeSchedule?.members ?? []).map((m) => ({
+                        value: String(m.userid),
+                        label: `${m.userName} (#${m.userid})`,
+                      })),
+                      ...(backupUser &&
+                      !(activeSchedule?.members ?? []).some(
+                        (m) => m.userid === backupUser.userid,
+                      )
+                        ? [
+                            {
+                              value: String(backupUser.userid),
+                              label: `${backupUser.userName} (#${backupUser.userid})`,
+                            },
+                          ]
+                        : []),
+                    ]}
+                    onValueChange={(val) => {
+                      const uid = Number(val)
                       if (!uid) {
                         setBackupUser(null)
                         return
@@ -967,22 +982,7 @@ function DayOverrideModalContent({
                         })
                       }
                     }}
-                  >
-                    <option value="">{t('clearMember')}</option>
-                    {(activeSchedule?.members ?? []).map((m) => (
-                      <option key={m.userid} value={m.userid}>
-                        {m.userName} (#{m.userid})
-                      </option>
-                    ))}
-                    {backupUser &&
-                    !(activeSchedule?.members ?? []).some(
-                      (m) => m.userid === backupUser.userid,
-                    ) ? (
-                      <option value={backupUser.userid}>
-                        {backupUser.userName} (#{backupUser.userid})
-                      </option>
-                    ) : null}
-                  </select>
+                  />
                   <button
                     type="button"
                     onClick={() => void handlePickUser('backup')}
@@ -1189,21 +1189,18 @@ function AutoGenerateModalContent({
             <label className="mb-1 block text-xs font-medium text-text-2">
               {t('scheduleGroupLabel')}
             </label>
-            <select
-              className="oc-input"
+            <AppSelect
               value={scheduleId}
-              onChange={(e) => {
-                setScheduleId(e.target.value)
+              options={schedules.map((s) => ({
+                value: s.id,
+                label: `${s.name} (${s.rotationType === 'weekly' ? t('rotationWeekly') : t('rotationDaily')})`,
+              }))}
+              onValueChange={(val) => {
+                setScheduleId(val)
                 setStartMemberIndex(0)
                 setPreview(null)
               }}
-            >
-              {schedules.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.rotationType === 'weekly' ? t('rotationWeekly') : t('rotationDaily')})
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           {activeSchedule && activeSchedule.members.length === 0 ? (
@@ -1248,37 +1245,34 @@ function AutoGenerateModalContent({
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('startMember')}
               </label>
-              <select
-                className="oc-input"
-                value={startMemberIndex}
-                onChange={(e) => {
-                  setStartMemberIndex(Number(e.target.value))
+              <AppSelect
+                value={String(startMemberIndex)}
+                options={(activeSchedule?.members ?? []).map((m, idx) => ({
+                  value: String(idx),
+                  label: `#${idx + 1} ${m.userName}`,
+                }))}
+                onValueChange={(val) => {
+                  setStartMemberIndex(Number(val))
                   setPreview(null)
                 }}
-              >
-                {(activeSchedule?.members ?? []).map((m, idx) => (
-                  <option key={m.userid} value={idx}>
-                    #{idx + 1} {m.userName}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('fillMode')}
               </label>
-              <select
-                className="oc-input"
+              <AppSelect
                 value={mode}
-                onChange={(e) => {
-                  setMode(e.target.value as 'fill_empty' | 'overwrite')
+                options={[
+                  { value: 'fill_empty', label: t('modeFillEmpty') },
+                  { value: 'overwrite', label: t('modeOverwrite') },
+                ]}
+                onValueChange={(val) => {
+                  setMode(val as 'fill_empty' | 'overwrite')
                   setPreview(null)
                 }}
-              >
-                <option value="fill_empty">{t('modeFillEmpty')}</option>
-                <option value="overwrite">{t('modeOverwrite')}</option>
-              </select>
+              />
             </div>
           </div>
 

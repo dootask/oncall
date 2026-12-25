@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatedModal } from '#/components/AnimatedModal'
+import { AppSelect } from '#/components/ui/AppSelect'
 import { UserChip } from '#/components/UserChip'
 import { api } from '#/lib/api'
 import { addDaysYmd, todayYmd } from '#/lib/dates'
@@ -774,35 +775,33 @@ function CreateSwapModalContent({
             <label className="mb-1 block text-xs font-medium text-text-2">
               {t('sourceShiftLabel')}
             </label>
-            <select
-              className="oc-input"
+            <AppSelect
               value={sourceAssignmentId}
-              onChange={(e) => setSourceAssignmentId(e.target.value)}
-            >
-              <option value="">--</option>
-              {eligibleSources.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.dutyDate} · {a.scheduleName} · {a.shiftName} (
-                  {a.primaryName})
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: '--' },
+                ...eligibleSources.map((a) => ({
+                  value: a.id,
+                  label: `${a.dutyDate} · ${a.scheduleName} · ${a.shiftName} (${a.primaryName})`,
+                })),
+              ]}
+              onValueChange={(val) => setSourceAssignmentId(val)}
+            />
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-medium text-text-2">
               {t('swapRoleLabel')}
             </label>
-            <select
-              className="oc-input"
+            <AppSelect
               value={role}
-              onChange={(e) => setRole(e.target.value as SwapRole)}
-            >
-              <option value="primary">{t('primaryRole')}</option>
-              {selectedSource?.backupUserId ? (
-                <option value="backup">{t('backupRole')}</option>
-              ) : null}
-            </select>
+              options={[
+                { value: 'primary', label: t('primaryRole') },
+                ...(selectedSource?.backupUserId
+                  ? [{ value: 'backup', label: t('backupRole') }]
+                  : []),
+              ]}
+              onValueChange={(val) => setRole(val as SwapRole)}
+            />
           </div>
 
           {type === 'swap' ? (
@@ -810,18 +809,17 @@ function CreateSwapModalContent({
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('targetShiftLabel')}
               </label>
-              <select
-                className="oc-input"
+              <AppSelect
                 value={targetAssignmentId}
-                onChange={(e) => setTargetAssignmentId(e.target.value)}
-              >
-                <option value="">--</option>
-                {eligibleTargets.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.dutyDate} · {a.shiftName} ({a.primaryName})
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: '--' },
+                  ...eligibleTargets.map((a) => ({
+                    value: a.id,
+                    label: `${a.dutyDate} · ${a.shiftName} (${a.primaryName})`,
+                  })),
+                ]}
+                onValueChange={(val) => setTargetAssignmentId(val)}
+              />
             </div>
           ) : (
             <div>
@@ -829,11 +827,31 @@ function CreateSwapModalContent({
                 {t('targetColleagueLabel')}
               </label>
               <div className="flex items-center gap-2">
-                <select
-                  className="oc-input flex-1"
-                  value={targetUser?.userid ?? ''}
-                  onChange={(e) => {
-                    const uid = Number(e.target.value)
+                <AppSelect
+                  className="flex-1"
+                  value={targetUser ? String(targetUser.userid) : ''}
+                  options={[
+                    { value: '', label: '--' },
+                    ...scheduleMembers
+                      .filter((m) => m.userid !== user.userid)
+                      .map((m) => ({
+                        value: String(m.userid),
+                        label: `${m.userName} (#${m.userid})`,
+                      })),
+                    ...(targetUser &&
+                    !scheduleMembers.some(
+                      (m) => m.userid === targetUser.userid,
+                    )
+                      ? [
+                          {
+                            value: String(targetUser.userid),
+                            label: `${targetUser.userName} (#${targetUser.userid})`,
+                          },
+                        ]
+                      : []),
+                  ]}
+                  onValueChange={(val) => {
+                    const uid = Number(val)
                     const m = scheduleMembers.find((x) => x.userid === uid)
                     if (m) {
                       setTargetUser({
@@ -843,24 +861,7 @@ function CreateSwapModalContent({
                       })
                     }
                   }}
-                >
-                  <option value="">--</option>
-                  {scheduleMembers
-                    .filter((m) => m.userid !== user.userid)
-                    .map((m) => (
-                      <option key={m.userid} value={m.userid}>
-                        {m.userName} (#{m.userid})
-                      </option>
-                    ))}
-                  {targetUser &&
-                  !scheduleMembers.some(
-                    (m) => m.userid === targetUser.userid,
-                  ) ? (
-                    <option value={targetUser.userid}>
-                      {targetUser.userName} (#{targetUser.userid})
-                    </option>
-                  ) : null}
-                </select>
+                />
                 <button
                   type="button"
                   onClick={() => void handlePickColleague()}
@@ -981,22 +982,18 @@ function CreateHandoverModalContent({
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('scheduleGroupLabel')}
               </label>
-              <select
-                className="oc-input"
+              <AppSelect
                 value={scheduleId}
-                onChange={(e) => {
-                  const id = e.target.value
+                options={schedules.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                }))}
+                onValueChange={(id) => {
                   setScheduleId(id)
                   const sc = schedules.find((s) => s.id === id)
                   setShiftName(sc?.shifts[0]?.name || '')
                 }}
-              >
-                {schedules.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-text-2">
