@@ -1,10 +1,8 @@
-# Changelog
+## Added
 
-## 0.1.0
-
-- Initial release of On-Call & Shift Center (`oncall`).
-- Live "On-Call Now" overview cards with one-click `openUserCard` contact and Week/Month responsive schedule calendar with CSV export.
-- Multi-group schedule management, shift templates, `selectUsers` rotation member ordering, and one-click auto-rotation preview & batch generation.
-- Self-service shift swap and cover requests with atomic schedule updates, bot notifications, and real-time `setAppBadge` pending counts.
-- Shift handover logs with one-click native DooTask `addTask` creation for open follow-up items.
-- Automated Nitro cron shift reminders via bot cards and open `GET /apps/oncall/api/current-oncall` OpenAPI endpoint.
+- Initial release of the On-Call & Shift Scheduling plugin with live current on-call cards (click to open DooTask user card) and weekly/monthly shift calendars.
+- Multi-group shift templates, rotation member ordering, one-click auto-rotation scheduling (preview + fill/overwrite), single-day overrides, and true Excel (`.xlsx`) dual-sheet export (`Schedule Details` + `Duty Summary`).
+- Self-service shift swap and cover requests with atomic schedule updates, bot deep-link cards, and real-time pending menu badge counts.
+- Shift handover logs with one-click conversion of open follow-up items into pre-filled DooTask tasks.
+- Automated shift reminders via bot notifications and an open current-on-call lookup API for cross-plugin and AI integration.
+- Unified borderless immersive header with smooth drawer and modal enter/exit transitions.
