@@ -245,7 +245,7 @@ export function OncallWorkspace() {
       {/* 统一沉浸式顶栏：通透无底色无底边，28×28 #84c56a 图标盒 + 分段胶囊轨 + 右侧唯一主按钮 */}
       <header className="oc-app-header">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-xs" style={{ backgroundColor: '#E87143' }}>
             <CalendarCheck2 className="h-4 w-4" />
           </span>
           <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground">

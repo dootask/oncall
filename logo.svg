@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#84C56A"/>
-  <rect x="24" y="32" width="80" height="72" rx="14" fill="#FFFFFF"/>
-  <path d="M24 46C24 38.268 30.268 32 38 32H90C97.732 32 104 38.268 104 46V54H24V46Z" fill="#E9F6E3"/>
-  <rect x="40" y="22" width="10" height="20" rx="5" fill="#2E6B18"/>
-  <rect x="78" y="22" width="10" height="20" rx="5" fill="#2E6B18"/>
-  <circle cx="64" cy="78" r="17" fill="#84C56A"/>
-  <path d="M64 69V78L70 82" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="94" cy="36" r="10" fill="#F5A524" stroke="#FFFFFF" stroke-width="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="32" fill="#E87143"/>
+  <g transform="translate(64 64) scale(0.86) translate(-64 -64)">
+  <path d="M64 24C48.5 24 38 35.5 38 51V69L30 81C28.8 82.8 30.1 85 32.3 85H95.7C97.9 85 99.2 82.8 98 81L90 69V51C90 35.5 79.5 24 64 24Z" fill="#FFFFFF"/>
+  <path d="M54 91C55.5 96.5 59.4 100 64 100C68.6 100 72.5 96.5 74 91H54Z" fill="#FFFFFF" fill-opacity="0.72"/>
+  <path d="M26 42C22 48 21 55 22 61" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="5" stroke-linecap="round"/>
+  <path d="M102 42C106 48 107 55 106 61" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="64" cy="56" r="9" fill="#E87143"/>
+  <path d="M64 51V56.5L68 59" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>
