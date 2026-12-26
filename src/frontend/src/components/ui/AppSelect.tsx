@@ -41,7 +41,7 @@ export function AppSelect({
 
   const triggerClass =
     variant === 'pill'
-      ? 'inline-flex h-8 md:h-7 min-w-0 items-center justify-between gap-1.5 rounded-full border border-transparent bg-[var(--fill)] px-3 text-xs font-medium text-foreground transition-colors outline-none hover:border-[var(--input-border-hover)] focus:border-[var(--input-border-focus)] focus:bg-[var(--block)] disabled:cursor-not-allowed disabled:opacity-50'
+      ? 'inline-flex h-9 md:h-8 min-w-0 items-center justify-between gap-1.5 rounded-full border border-transparent bg-[var(--fill)] px-3 text-xs font-medium text-foreground transition-colors outline-none hover:border-[var(--input-border-hover)] focus:border-[var(--input-border-focus)] focus:bg-[var(--block)] disabled:cursor-not-allowed disabled:opacity-50'
       : 'flex h-10 md:h-8 w-full min-w-0 items-center justify-between gap-2 rounded-[10px] md:rounded-lg border-[1.5px] border-transparent bg-[var(--fill)] px-3 text-left text-[16px] md:text-[13px] text-foreground transition-colors outline-none hover:border-[var(--input-border-hover)] focus:border-[var(--input-border-focus)] focus:bg-[var(--block)] disabled:cursor-not-allowed disabled:opacity-50'
 
   return (

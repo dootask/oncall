@@ -246,16 +246,48 @@ export interface PickedUser {
   userAvatar: string
 }
 
+function normalizeHostAvatar(raw?: string | null): string {
+  if (!raw) return ''
+  let s = raw.trim()
+  if (!s) return ''
+  if (s.startsWith('{{RemoteURL}}/')) {
+    s = s.slice('{{RemoteURL}}'.length)
+  } else if (s.startsWith('{{RemoteURL}}')) {
+    s = `/${s.slice('{{RemoteURL}}'.length)}`
+  }
+  return s
+}
+
+export async function fetchDooTaskUsersSafe(
+  ids: Array<number>,
+): Promise<Array<DooTaskTools.UserBasic> | null> {
+  const validIds = Array.from(
+    new Set(ids.map((id) => Number(id)).filter((n) => Number.isFinite(n) && n > 0)),
+  )
+  if (validIds.length === 0) return []
+  const tools = await getHostedTools()
+  if (!tools) return null
+  try {
+    const res = await tools.fetchUsers(validIds)
+    return Array.isArray(res) ? res : []
+  } catch {
+    return []
+  }
+}
+
 export async function pickDooTaskUsers(
   selectedIds: Array<number> = [],
   max?: number,
+  disabledIds?: Array<number>,
 ): Promise<Array<PickedUser> | null> {
   const tools = await getHostedTools()
   if (!tools) return null
   try {
+    const cleanDisabled = (disabledIds ?? []).filter((id) => id > 0)
     const res = await tools.selectUsers({
       selected: selectedIds.filter((id) => id > 0),
       ...(max ? { max } : {}),
+      ...(cleanDisabled.length > 0 ? { disabled: cleanDisabled } : {}),
     })
     const ids = (res.users ?? []).map((id) => Number(id)).filter((n) => n > 0)
     if (ids.length === 0) return []
@@ -266,7 +298,7 @@ export async function pickDooTaskUsers(
       return {
         userid: uid,
         userName: p?.nickname?.trim() || `用户#${uid}`,
-        userAvatar: p?.userimg || '',
+        userAvatar: normalizeHostAvatar(p?.userimg),
       }
     })
   } catch {
@@ -276,13 +308,36 @@ export async function pickDooTaskUsers(
 
 export async function pickDooTaskSingleUser(
   selectedUserId?: number | null,
+  disabledIds?: Array<number>,
 ): Promise<PickedUser | null> {
   const list = await pickDooTaskUsers(
     selectedUserId && selectedUserId > 0 ? [selectedUserId] : [],
     1,
+    disabledIds,
   )
   if (!list || list.length === 0) return null
   return list[0]
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+/**
+ * 将纯文本按行转换为安全 HTML 段落（每行 HTML 转义后包 `<p>...</p>`），
+ * 符合 DooTask `addTask({ content })` 富文本要求，绝不直接传递纯文本 `\n`。
+ */
+export function textToSafeHtmlParagraphs(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => (line.length > 0 ? `<p>${escapeHtml(line)}</p>` : '<p><br></p>'))
+    .join('')
 }
 
 export async function addDooTaskTaskSafe(params: {
@@ -292,9 +347,12 @@ export async function addDooTaskTaskSafe(params: {
   const tools = await getHostedTools()
   if (tools) {
     try {
+      const htmlContent = params.content
+        ? textToSafeHtmlParagraphs(params.content)
+        : undefined
       await tools.addTask({
         name: params.name,
-        content: params.content,
+        content: htmlContent,
       })
       return true
     } catch {

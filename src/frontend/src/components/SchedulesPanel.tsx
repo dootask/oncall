@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -14,11 +14,18 @@ import {
 } from 'lucide-react'
 import { AnimatedModal } from '@/components/AnimatedModal'
 import { AppSelect } from '@/components/ui/AppSelect'
+import { UserAvatar } from '@/components/UserAvatar'
 import { UserChip } from '@/components/UserChip'
 import { api } from '@/lib/api'
 import { swrCache } from '@/lib/swr-cache'
 import { confirmAction, pickDooTaskUsers, showToast } from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
+import {
+  getCachedUserProfile,
+  seedUserProfiles,
+  useHydrateUsers,
+  useUserProfile,
+} from '@/lib/user-profiles'
 import type {
   AuthUser,
   ReminderConfig,
@@ -92,6 +99,15 @@ export function SchedulesPanel({
     void loadReminder()
   }, [loadReminder])
 
+  const allMemberIds = useMemo(() => {
+    const ids: Array<number> = []
+    for (const s of schedules) {
+      for (const m of s.members) ids.push(m.userid)
+    }
+    return ids
+  }, [schedules])
+  useHydrateUsers(allMemberIds)
+
   const handleDeleteSchedule = async (s: ScheduleGroup) => {
     const ok = await confirmAction({
       title: t('deleteScheduleConfirmTitle'),
@@ -160,7 +176,7 @@ export function SchedulesPanel({
             <button
               type="button"
               onClick={() => setEditorTarget({ mode: 'create' })}
-              className="oc-btn-primary"
+              className="oc-btn-primary !h-9 md:!h-8 !px-3.5 !text-xs whitespace-nowrap shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{t('newScheduleBtn')}</span>
@@ -260,7 +276,8 @@ export function SchedulesPanel({
                     <UserChip
                       key={m.id}
                       userid={m.userid}
-                      name={`${idx + 1}. ${m.userName}`}
+                      prefix={`${idx + 1}. `}
+                      name={m.userName}
                       avatar={m.userAvatar}
                     />
                   ))}
@@ -309,7 +326,7 @@ export function SchedulesPanel({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('reminderModeLabel')}
               </label>
@@ -329,7 +346,7 @@ export function SchedulesPanel({
             </div>
 
             {reminder.mode === 'daily' ? (
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-text-2">
                   {t('reminderDailyTime')}
                 </label>
@@ -346,7 +363,7 @@ export function SchedulesPanel({
                 />
               </div>
             ) : (
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-text-2">
                   {t('reminderMinutesBefore')}
                 </label>
@@ -482,9 +499,18 @@ function ScheduleEditorContent({
   )
   const [saving, setSaving] = useState(false)
 
+  useHydrateUsers(members.map((m) => m.userid))
+
   const handlePickMembers = async () => {
     const picked = await pickDooTaskUsers(members.map((m) => m.userid))
     if (picked) {
+      seedUserProfiles(
+        picked.map((p) => ({
+          userid: p.userid,
+          nickname: p.userName,
+          avatar: p.userAvatar,
+        })),
+      )
       // Preserve existing order for already-selected users, append new ones
       const existingById = new Map(members.map((m) => [m.userid, m]))
       const pickedById = new Map(picked.map((p) => [p.userid, p]))
@@ -527,6 +553,14 @@ function ScheduleEditorContent({
       return
     }
     setSaving(true)
+    const hydratedMembers = members.map((m) => {
+      const cached = getCachedUserProfile(m.userid)
+      return {
+        userid: m.userid,
+        userName: cached?.nickname || m.userName,
+        userAvatar: cached?.avatar || m.userAvatar,
+      }
+    })
     try {
       if (initial) {
         await api.updateSchedule(initial.id, {
@@ -538,7 +572,7 @@ function ScheduleEditorContent({
           hasBackup,
           skipWeekends,
           shifts: validShifts,
-          members,
+          members: hydratedMembers,
         })
       } else {
         await api.createSchedule({
@@ -550,7 +584,7 @@ function ScheduleEditorContent({
           hasBackup,
           skipWeekends,
           shifts: validShifts,
-          members,
+          members: hydratedMembers,
         })
       }
       await showToast('success', t('scheduleSavedToast'))
@@ -692,7 +726,7 @@ function ScheduleEditorContent({
                     { name: '新班次', startTime: '09:00', endTime: '18:00' },
                   ])
                 }
-                className="oc-btn-secondary !h-7 !px-2 !text-xs"
+                className="oc-btn-secondary !h-9 md:!h-8 !px-3 !text-xs whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3 w-3" />
                 <span>{t('addShiftTemplate')}</span>
@@ -764,53 +798,27 @@ function ScheduleEditorContent({
               <button
                 type="button"
                 onClick={() => void handlePickMembers()}
-                className="oc-btn-secondary !h-7 !px-2.5 !text-xs"
+                className="oc-btn-secondary !h-9 md:!h-8 !px-3 !text-xs whitespace-nowrap shrink-0"
               >
-                <UserPlus className="h-3 w-3" />
+                <UserPlus className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('selectMembersBtn')}</span>
               </button>
             </div>
             <div className="space-y-1.5">
               {members.map((m, idx) => (
-                <div
+                <RotationMemberRow
                   key={m.userid}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-block-2 px-3 py-1.5"
-                >
-                  <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-                    <span className="w-5 text-text-3">#{idx + 1}</span>
-                    <span>{m.userName}</span>
-                    <span className="text-text-3">({m.userid})</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveMember(idx, -1)}
-                      className="rounded p-1 text-text-2 oc-hover-fill disabled:opacity-30"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === members.length - 1}
-                      onClick={() => moveMember(idx, 1)}
-                      className="rounded p-1 text-text-2 oc-hover-fill disabled:opacity-30"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setMembers((prev) =>
-                          prev.filter((x) => x.userid !== m.userid),
-                        )
-                      }
-                      className="rounded p-1 text-danger-text oc-hover-fill"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                  index={idx}
+                  total={members.length}
+                  member={m}
+                  onMoveUp={() => moveMember(idx, -1)}
+                  onMoveDown={() => moveMember(idx, 1)}
+                  onRemove={() =>
+                    setMembers((prev) =>
+                      prev.filter((x) => x.userid !== m.userid),
+                    )
+                  }
+                />
               ))}
             </div>
           </div>
@@ -830,5 +838,69 @@ function ScheduleEditorContent({
           </button>
         </div>
     </>
+  )
+}
+
+function RotationMemberRow({
+  index,
+  total,
+  member,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: {
+  index: number
+  total: number
+  member: { userid: number; userName: string; userAvatar: string }
+  onMoveUp: () => void
+  onMoveDown: () => void
+  onRemove: () => void
+}) {
+  const cached = useUserProfile(member.userid)
+  const displayName = cached?.nickname || member.userName
+  const displayAvatar = cached?.avatar || member.userAvatar
+
+  return (
+    <div className="flex min-h-10 md:min-h-8 items-center justify-between gap-2 rounded-[10px] md:rounded-lg bg-block-2 px-3 py-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="w-5 shrink-0 text-xs tabular-nums text-text-3">
+          #{index + 1}
+        </span>
+        <UserAvatar
+          userid={member.userid}
+          name={displayName}
+          avatar={displayAvatar}
+          size="xs"
+        />
+        <span className="truncate text-[14px] md:text-[13px] font-medium text-foreground">
+          {displayName}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          disabled={index === 0}
+          onClick={onMoveUp}
+          className="rounded-md p-1 text-text-2 oc-hover-fill disabled:opacity-30"
+        >
+          <ArrowUp className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          disabled={index === total - 1}
+          onClick={onMoveDown}
+          className="rounded-md p-1 text-text-2 oc-hover-fill disabled:opacity-30"
+        >
+          <ArrowDown className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="rounded-md p-1 text-danger-text oc-hover-fill"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   )
 }

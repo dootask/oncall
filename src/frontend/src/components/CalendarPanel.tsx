@@ -8,12 +8,13 @@ import {
   Download,
   Plus,
   Trash2,
-  UserPlus,
   X,
 } from 'lucide-react'
 import { AnimatedModal } from '@/components/AnimatedModal'
 import { AppSelect } from '@/components/ui/AppSelect'
 import { UserChip } from '@/components/UserChip'
+import { UserPickerField } from '@/components/UserPickerField'
+import type { SelectedUserValue } from '@/components/UserPickerField'
 import { api } from '@/lib/api'
 import { buildScheduleXlsxBase64 } from '@/lib/export'
 import { swrCache } from '@/lib/swr-cache'
@@ -29,10 +30,10 @@ import {
 import {
   confirmAction,
   downloadDooTaskFile,
-  pickDooTaskSingleUser,
   showToast,
 } from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
+import { useHydrateUsers } from '@/lib/user-profiles'
 import type {
   AuthUser,
   AutoGeneratePreviewItem,
@@ -166,6 +167,23 @@ export function CalendarPanel({
   useEffect(() => {
     void loadAssignments()
   }, [loadAssignments])
+
+  const allUserIds = useMemo(() => {
+    const ids: Array<number> = []
+    for (const c of currentOncall) {
+      if (c.primary?.userid) ids.push(c.primary.userid)
+      if (c.backup?.userid) ids.push(c.backup.userid)
+    }
+    for (const a of assignments) {
+      ids.push(a.primaryUserId)
+      if (a.backupUserId) ids.push(a.backupUserId)
+    }
+    for (const s of schedules) {
+      for (const m of s.members) ids.push(m.userid)
+    }
+    return ids
+  }, [currentOncall, assignments, schedules])
+  useHydrateUsers(allUserIds)
 
   const assignmentsByDate = useMemo(() => {
     const map = new Map<string, Array<DutyAssignment>>()
@@ -338,11 +356,11 @@ export function CalendarPanel({
       <section className="oc-card space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           {/* 排班组筛选胶囊 */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setSelectedScheduleId('all')}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex h-9 md:h-8 items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
                 selectedScheduleId === 'all'
                   ? 'bg-brand text-white'
                   : 'bg-fill text-text-2 oc-hover-fill'
@@ -355,14 +373,14 @@ export function CalendarPanel({
                 key={s.id}
                 type="button"
                 onClick={() => setSelectedScheduleId(s.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex h-9 md:h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
                   selectedScheduleId === s.id
                     ? 'bg-brand text-white'
                     : 'bg-fill text-text-2 oc-hover-fill'
                 }`}
               >
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2 w-2 shrink-0 rounded-full"
                   style={{
                     backgroundColor:
                       selectedScheduleId === s.id ? '#ffffff' : s.color,
@@ -379,7 +397,7 @@ export function CalendarPanel({
               type="button"
               onClick={handleExportExcel}
               disabled={exporting}
-              className="oc-btn-secondary"
+              className="oc-btn-secondary !h-9 md:!h-8 !px-3.5 !text-xs whitespace-nowrap shrink-0"
             >
               <Download className="h-3.5 w-3.5" />
               <span>{exporting ? t('exporting') : t('exportExcel')}</span>
@@ -389,11 +407,11 @@ export function CalendarPanel({
 
         {/* 日期导航 + 周/月视图切换 */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-separator pt-3">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => shiftPeriod(-1)}
-              className="oc-btn-secondary !px-2"
+              className="oc-btn-secondary !h-9 md:!h-8 !w-9 md:!w-8 !px-0"
               aria-label="Previous"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -401,14 +419,14 @@ export function CalendarPanel({
             <button
               type="button"
               onClick={() => setAnchorDate(today)}
-              className="oc-btn-secondary"
+              className="oc-btn-secondary !h-9 md:!h-8 !px-3 !text-xs"
             >
               {t('today')}
             </button>
             <button
               type="button"
               onClick={() => shiftPeriod(1)}
-              className="oc-btn-secondary !px-2"
+              className="oc-btn-secondary !h-9 md:!h-8 !w-9 md:!w-8 !px-0"
               aria-label="Next"
             >
               <ChevronRight className="h-4 w-4" />
@@ -418,11 +436,11 @@ export function CalendarPanel({
             </span>
           </div>
 
-          <div className="inline-flex rounded-lg bg-fill p-0.5">
+          <div className="inline-flex h-9 md:h-8 shrink-0 items-center rounded-lg bg-fill p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('week')}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
                 viewMode === 'week'
                   ? 'bg-segment text-foreground shadow-xs'
                   : 'text-text-2'
@@ -433,7 +451,7 @@ export function CalendarPanel({
             <button
               type="button"
               onClick={() => setViewMode('month')}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
                 viewMode === 'month'
                   ? 'bg-segment text-foreground shadow-xs'
                   : 'text-text-2'
@@ -731,30 +749,16 @@ function DayOverrideModalContent({
   const [shiftId, setShiftId] = useState(
     initial.shiftId || activeSchedule?.shifts[0]?.id || '',
   )
-  const [primaryUser, setPrimaryUser] = useState<{
-    userid: number
-    userName: string
-    userAvatar: string
-  } | null>(
+  const [primaryUser, setPrimaryUser] = useState<SelectedUserValue | null>(
     existing
       ? {
           userid: existing.primaryUserId,
           userName: existing.primaryName,
           userAvatar: existing.primaryAvatar,
         }
-      : activeSchedule?.members[0]
-        ? {
-            userid: activeSchedule.members[0].userid,
-            userName: activeSchedule.members[0].userName,
-            userAvatar: activeSchedule.members[0].userAvatar,
-          }
-        : null,
+      : null,
   )
-  const [backupUser, setBackupUser] = useState<{
-    userid: number
-    userName: string
-    userAvatar: string
-  } | null>(
+  const [backupUser, setBackupUser] = useState<SelectedUserValue | null>(
     existing && existing.backupUserId
       ? {
           userid: existing.backupUserId,
@@ -765,16 +769,6 @@ function DayOverrideModalContent({
   )
   const [note, setNote] = useState(existing?.note ?? '')
   const [saving, setSaving] = useState(false)
-
-  const handlePickUser = async (target: 'primary' | 'backup') => {
-    const picked = await pickDooTaskSingleUser(
-      target === 'primary' ? primaryUser?.userid : backupUser?.userid,
-    )
-    if (picked) {
-      if (target === 'primary') setPrimaryUser(picked)
-      else setBackupUser(picked)
-    }
-  }
 
   const handleSave = async () => {
     if (!scheduleId || !shiftId || !primaryUser) {
@@ -915,111 +909,29 @@ function DayOverrideModalContent({
               </div>
 
               {/* 主值班人 */}
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-text-2">
                   {t('primaryMemberLabel')}
                 </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <AppSelect
-                    className="flex-1"
-                    value={primaryUser ? String(primaryUser.userid) : ''}
-                    options={[
-                      { value: '', label: '--' },
-                      ...(activeSchedule?.members ?? []).map((m) => ({
-                        value: String(m.userid),
-                        label: `${m.userName} (#${m.userid})`,
-                      })),
-                      ...(primaryUser &&
-                      !(activeSchedule?.members ?? []).some(
-                        (m) => m.userid === primaryUser.userid,
-                      )
-                        ? [
-                            {
-                              value: String(primaryUser.userid),
-                              label: `${primaryUser.userName} (#${primaryUser.userid})`,
-                            },
-                          ]
-                        : []),
-                    ]}
-                    onValueChange={(val) => {
-                      const uid = Number(val)
-                      const m = activeSchedule?.members.find(
-                        (x) => x.userid === uid,
-                      )
-                      if (m) {
-                        setPrimaryUser({
-                          userid: m.userid,
-                          userName: m.userName,
-                          userAvatar: m.userAvatar,
-                        })
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handlePickUser('primary')}
-                    className="oc-btn-secondary shrink-0"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    <span>{t('pickMember')}</span>
-                  </button>
-                </div>
+                <UserPickerField
+                  value={primaryUser}
+                  onChange={setPrimaryUser}
+                  placeholder={t('selectPrimaryPlaceholder')}
+                  clearable
+                />
               </div>
 
               {/* 备值班人 */}
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-text-2">
                   {t('backupMemberLabel')}
                 </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <AppSelect
-                    className="flex-1"
-                    value={backupUser ? String(backupUser.userid) : ''}
-                    options={[
-                      { value: '', label: t('clearMember') },
-                      ...(activeSchedule?.members ?? []).map((m) => ({
-                        value: String(m.userid),
-                        label: `${m.userName} (#${m.userid})`,
-                      })),
-                      ...(backupUser &&
-                      !(activeSchedule?.members ?? []).some(
-                        (m) => m.userid === backupUser.userid,
-                      )
-                        ? [
-                            {
-                              value: String(backupUser.userid),
-                              label: `${backupUser.userName} (#${backupUser.userid})`,
-                            },
-                          ]
-                        : []),
-                    ]}
-                    onValueChange={(val) => {
-                      const uid = Number(val)
-                      if (!uid) {
-                        setBackupUser(null)
-                        return
-                      }
-                      const m = activeSchedule?.members.find(
-                        (x) => x.userid === uid,
-                      )
-                      if (m) {
-                        setBackupUser({
-                          userid: m.userid,
-                          userName: m.userName,
-                          userAvatar: m.userAvatar,
-                        })
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handlePickUser('backup')}
-                    className="oc-btn-secondary shrink-0"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    <span>{t('pickMember')}</span>
-                  </button>
-                </div>
+                <UserPickerField
+                  value={backupUser}
+                  onChange={setBackupUser}
+                  placeholder={t('selectBackupPlaceholder')}
+                  clearable
+                />
               </div>
 
               <div>
@@ -1067,7 +979,7 @@ function DayOverrideModalContent({
         </div>
 
         {user.isAdmin ? (
-          <div className="flex items-center justify-between gap-2 border-t border-separator px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-separator px-4 py-3">
             {existing ? (
               <button
                 type="button"
@@ -1238,7 +1150,7 @@ function AutoGenerateModalContent({
           ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('startDate')}
               </label>
@@ -1252,7 +1164,7 @@ function AutoGenerateModalContent({
                 }}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('endDate')}
               </label>
@@ -1269,7 +1181,7 @@ function AutoGenerateModalContent({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('startMember')}
               </label>
@@ -1286,7 +1198,7 @@ function AutoGenerateModalContent({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('fillMode')}
               </label>
@@ -1350,7 +1262,7 @@ function AutoGenerateModalContent({
           ) : null}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-separator px-4 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-separator px-4 py-3">
           <button
             type="button"
             onClick={onClose}

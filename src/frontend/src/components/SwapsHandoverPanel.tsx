@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -8,22 +8,23 @@ import {
   ExternalLink,
   Plus,
   Trash2,
-  UserPlus,
   X,
 } from 'lucide-react'
 import { AnimatedModal } from '@/components/AnimatedModal'
 import { AppSelect } from '@/components/ui/AppSelect'
 import { UserChip } from '@/components/UserChip'
+import { UserPickerField } from '@/components/UserPickerField'
+import type { SelectedUserValue } from '@/components/UserPickerField'
 import { api } from '@/lib/api'
 import { swrCache } from '@/lib/swr-cache'
 import { addDaysYmd, todayYmd } from '@/lib/dates'
 import {
   addDooTaskTaskSafe,
   confirmAction,
-  pickDooTaskSingleUser,
   showToast,
 } from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
+import { useHydrateUsers } from '@/lib/user-profiles'
 import type {
   AuthUser,
   DutyAssignment,
@@ -125,6 +126,18 @@ export function SwapsHandoverPanel({
   useEffect(() => {
     void loadData()
   }, [loadData])
+
+  const allUserIds = useMemo(() => {
+    const ids: Array<number> = []
+    for (const sw of swaps) {
+      ids.push(sw.requesterUserId, sw.targetUserId)
+    }
+    for (const ho of handovers) {
+      ids.push(ho.authorUserId)
+    }
+    return ids
+  }, [swaps, handovers])
+  useHydrateUsers(allUserIds)
 
   const handleApprove = async (swap: SwapRequestRecord) => {
     const ok = await confirmAction({
@@ -317,7 +330,7 @@ export function SwapsHandoverPanel({
               setFrozenSwapPrefill(null)
               setSwapModalOpen(true)
             }}
-            className="oc-btn-primary"
+            className="oc-btn-primary !h-9 md:!h-8 !px-3.5 !text-xs whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t('newSwapBtn')}</span>
@@ -325,13 +338,13 @@ export function SwapsHandoverPanel({
         </div>
 
         {/* 状态筛选 */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {(['all', 'pending', 'approved', 'rejected'] as const).map((st) => (
             <button
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex h-9 md:h-8 items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
                 statusFilter === st
                   ? 'bg-brand text-white'
                   : 'bg-fill text-text-2 oc-hover-fill'
@@ -466,7 +479,7 @@ export function SwapsHandoverPanel({
               setFrozenHandoverPrefill(null)
               setHandoverModalOpen(true)
             }}
-            className="oc-btn-primary"
+            className="oc-btn-primary !h-9 md:!h-8 !px-3.5 !text-xs whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t('newHandoverBtn')}</span>
@@ -560,7 +573,7 @@ export function SwapsHandoverPanel({
                             onClick={() =>
                               void handleConvertToDooTask(ho, item)
                             }
-                            className="oc-btn-secondary shrink-0 !h-7 !px-2.5 !text-xs"
+                            className="oc-btn-secondary shrink-0 !h-9 md:!h-8 !px-3 !text-xs whitespace-nowrap"
                           >
                             <ExternalLink className="h-3 w-3" />
                             <span>
@@ -592,7 +605,6 @@ export function SwapsHandoverPanel({
         <CreateSwapModalContent
           key={frozenSwapPrefill?.id ?? 'new-swap'}
           user={user}
-          schedules={schedules}
           prefillAssignment={frozenSwapPrefill}
           onClose={() => {
             setSwapModalOpen(false)
@@ -636,13 +648,11 @@ export function SwapsHandoverPanel({
 
 function CreateSwapModalContent({
   user,
-  schedules,
   prefillAssignment,
   onClose,
   onCreated,
 }: {
   user: AuthUser
-  schedules: Array<ScheduleGroup>
   prefillAssignment: DutyAssignment | null
   onClose: () => void
   onCreated: () => Promise<void>
@@ -655,11 +665,7 @@ function CreateSwapModalContent({
     prefillAssignment?.id || '',
   )
   const [targetAssignmentId, setTargetAssignmentId] = useState('')
-  const [targetUser, setTargetUser] = useState<{
-    userid: number
-    userName: string
-    userAvatar: string
-  } | null>(null)
+  const [targetUser, setTargetUser] = useState<SelectedUserValue | null>(null)
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -692,8 +698,6 @@ function CreateSwapModalContent({
   )
 
   const selectedSource = upcoming.find((a) => a.id === sourceAssignmentId)
-  const scheduleMembers =
-    schedules.find((s) => s.id === selectedSource?.scheduleId)?.members ?? []
 
   const eligibleTargets = upcoming.filter(
     (a) =>
@@ -701,11 +705,6 @@ function CreateSwapModalContent({
       a.scheduleId === selectedSource?.scheduleId &&
       a.primaryUserId !== user.userid,
   )
-
-  const handlePickColleague = async () => {
-    const picked = await pickDooTaskSingleUser(targetUser?.userid)
-    if (picked) setTargetUser(picked)
-  }
 
   const handleSubmit = async () => {
     if (!sourceAssignmentId) {
@@ -852,55 +851,17 @@ function CreateSwapModalContent({
               />
             </div>
           ) : (
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('targetColleagueLabel')}
               </label>
-              <div className="flex items-center gap-2">
-                <AppSelect
-                  className="flex-1"
-                  value={targetUser ? String(targetUser.userid) : ''}
-                  options={[
-                    { value: '', label: '--' },
-                    ...scheduleMembers
-                      .filter((m) => m.userid !== user.userid)
-                      .map((m) => ({
-                        value: String(m.userid),
-                        label: `${m.userName} (#${m.userid})`,
-                      })),
-                    ...(targetUser &&
-                    !scheduleMembers.some(
-                      (m) => m.userid === targetUser.userid,
-                    )
-                      ? [
-                          {
-                            value: String(targetUser.userid),
-                            label: `${targetUser.userName} (#${targetUser.userid})`,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  onValueChange={(val) => {
-                    const uid = Number(val)
-                    const m = scheduleMembers.find((x) => x.userid === uid)
-                    if (m) {
-                      setTargetUser({
-                        userid: m.userid,
-                        userName: m.userName,
-                        userAvatar: m.userAvatar,
-                      })
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => void handlePickColleague()}
-                  className="oc-btn-secondary shrink-0"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>{t('pickMember')}</span>
-                </button>
-              </div>
+              <UserPickerField
+                value={targetUser}
+                onChange={setTargetUser}
+                placeholder={t('selectColleaguePlaceholder')}
+                disabledUserIds={user.isAdmin ? undefined : [user.userid]}
+                clearable
+              />
             </div>
           )}
 
@@ -1008,7 +969,7 @@ function CreateHandoverModalContent({
 
         <div className="space-y-3 overflow-y-auto p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('scheduleGroupLabel')}
               </label>
@@ -1025,7 +986,7 @@ function CreateHandoverModalContent({
                 }}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-text-2">
                 {t('dutyDateLabel')}
               </label>
@@ -1084,7 +1045,7 @@ function CreateHandoverModalContent({
                 onClick={() =>
                   setItems((prev) => [...prev, { title: '', detail: '' }])
                 }
-                className="oc-btn-secondary !h-7 !px-2 !text-xs"
+                className="oc-btn-secondary !h-9 md:!h-8 !px-3 !text-xs whitespace-nowrap shrink-0"
               >
                 <Plus className="h-3 w-3" />
                 <span>{t('addFollowupItem')}</span>
