@@ -11,16 +11,12 @@
   --radius: 0.625rem;
 
   /* 胶囊与安全区变量：由 lib/host-layout.ts 实时写入，严禁使用 CSS env() */
+  /* --capsule-top / --capsule-height / --capsule-inset 不设全局默认值，以保留移动端 16px / 桌面端 24px 的 var() 回退 */
   --safe-top: 0px;
   --safe-bottom: 0px;
   --safe-area-top: 0px;
   --safe-area-bottom: 0px;
   --overlay-top: 0px;
-  --capsule-top: 12px;
-  --capsule-right: 16px;
-  --capsule-width: 0px;
-  --capsule-height: 32px;
-  --capsule-inset: 16px;
   --drawer-capsule-top: 16px;
   --drawer-capsule-inset: 20px;
 
@@ -248,10 +244,10 @@
     justify-content: space-between;
     gap: 10px;
     padding-top: var(--capsule-top, 12px);
-    padding-bottom: 10px;
+    padding-bottom: 12px;
     padding-left: 16px;
     padding-right: var(--capsule-inset, 16px);
-    min-height: calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 10px);
+    min-height: calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 12px);
     background: transparent;
     border-bottom: none;
     flex-shrink: 0;
@@ -260,6 +256,7 @@
   @media (min-width: 768px) {
     .oc-app-header {
       padding-left: 24px;
+      padding-right: var(--capsule-inset, 24px);
     }
   }
 

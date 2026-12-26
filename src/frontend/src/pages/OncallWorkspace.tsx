@@ -191,7 +191,7 @@ export function OncallWorkspace() {
     <div className="flex min-h-full flex-col">
       {/* 统一沉浸式顶栏：通透无底色无底边，28×28 #84c56a 图标盒 + 分段胶囊轨 + 右侧唯一主按钮 */}
       <header className="oc-app-header">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <CalendarCheck2 className="h-4 w-4" />
           </span>
@@ -238,7 +238,7 @@ export function OncallWorkspace() {
       </header>
 
       {/* 移动端紧凑横排分段栏（< 768px） */}
-      <div className="px-4 pt-2.5 pb-1 md:hidden">
+      <div className="shrink-0 bg-transparent px-4 pt-0 pb-3 md:hidden">
         <div className="grid grid-cols-3 gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5">
           {tabs.map((tb) => {
             const active = activeTab === tb.key
@@ -265,10 +265,10 @@ export function OncallWorkspace() {
         </div>
       </div>
 
-      {/* 主体内容：header.bottom -> firstContentBlock.top = 16px (pt-4) */}
-      <main className="oc-safe-bottom mx-auto w-full max-w-6xl flex-1 px-4 pt-3 md:px-6 md:pt-4">
+      {/* 主体内容：移动端 pt-0 px-4（承接顶栏/页签栏 12px 下边距），桌面端 md:pt-4 md:px-6（与顶栏左边缘 24px 齐平） */}
+      <main className="oc-safe-bottom w-full flex-1 px-4 pt-0 md:px-6 md:pt-4">
         {!me ? (
-          <div className="space-y-3 py-4">
+          <div className="space-y-3">
             <div className="h-28 animate-pulse rounded-2xl bg-block" />
             <div className="h-64 animate-pulse rounded-2xl bg-block" />
           </div>
