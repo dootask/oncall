@@ -128,6 +128,12 @@ async fn with_test_server(
     "<!doctype html><html><body>OnCall SPA</body></html>",
   )
   @fs.write_file("\{sdir}/assets/app.js", "console.log('oncall');")
+  @fs.write_file("\{sdir}/assets/app.js.br", "FAKE_BR_PAYLOAD")
+  // Valid gzip stream for "console.log('oncall');"
+  let valid_gz = @plugin_kit.base64_decode(
+    "H4sIAAAAAAAAA0vOzyvOz0nVy8lP11DPz0tOzMlR17QGAK6TsFgWAAAA",
+  ).unwrap()
+  @fs.write_file("\{sdir}/assets/app.js.gz", valid_gz)
 
   let resolved_db = match db_path {
     Some(p) => p
@@ -142,7 +148,7 @@ async fn with_test_server(
     app_secret: "",
     admin_user_ids: [1],
     skip_seed,
-    version: "0.2.0",
+    version: "0.2.1",
     timezone: "Asia/Shanghai",
     dev_bypass_auth: false,
   }
@@ -898,10 +904,48 @@ async test "security redlines: 401 without Bearer token, 200 health, 404 missing
     let (r_miss_asset, _) = @http.get("\{base_url}/assets/does-not-exist.js")
     assert_eq(r_miss_asset.code, 404)
 
-    // Existing asset returns 200
-    let (r_ok_asset, b_ok_asset) = @http.get("\{base_url}/assets/app.js")
+    // Existing asset returns 200 (identity -> raw uncompressed)
+    let id_headers : Map[@http.CaseInsensitiveString, String] = Map([
+      (@http.CaseInsensitiveString("Accept-Encoding"), "identity"),
+    ])
+    let (r_ok_asset, b_ok_asset) = @http.get(
+      "\{base_url}/assets/app.js",
+      headers=id_headers,
+    )
     assert_eq(r_ok_asset.code, 200)
     assert_true(b_ok_asset.text().contains("oncall"))
+    assert_eq(r_ok_asset.headers.get("content-encoding"), None)
+    assert_eq(r_ok_asset.headers.get("vary"), Some("Accept-Encoding"))
+
+    // Pre-compressed Brotli negotiation via serve_static_with_headers
+    let br_headers : Map[@http.CaseInsensitiveString, String] = Map([
+      (@http.CaseInsensitiveString("Accept-Encoding"), "gzip, deflate, br"),
+    ])
+    let (r_br, b_br) = @http.get(
+      "\{base_url}/assets/app.js",
+      headers=br_headers,
+    )
+    assert_eq(r_br.code, 200)
+    assert_eq(r_br.headers.get("content-encoding"), Some("br"))
+    assert_eq(r_br.headers.get("vary"), Some("Accept-Encoding"))
+    assert_eq(b_br.text(), "FAKE_BR_PAYLOAD")
+
+    // Pre-compressed Gzip fallback when br not accepted (auto-decompressed by default client)
+    let (r_gz_auto, b_gz_auto) = @http.get("\{base_url}/assets/app.js")
+    assert_eq(r_gz_auto.code, 200)
+    assert_eq(r_gz_auto.headers.get("vary"), Some("Accept-Encoding"))
+    assert_true(b_gz_auto.text().contains("oncall"))
+
+    let gz_headers : Map[@http.CaseInsensitiveString, String] = Map([
+      (@http.CaseInsensitiveString("Accept-Encoding"), "gzip"),
+    ])
+    let (r_gz, _) = @http.get(
+      "\{base_url}/assets/app.js",
+      headers=gz_headers,
+    )
+    assert_eq(r_gz.code, 200)
+    assert_eq(r_gz.headers.get("content-encoding"), Some("gzip"))
+    assert_eq(r_gz.headers.get("vary"), Some("Accept-Encoding"))
 
     // SPA route falls back to index.html
     let (r_spa, b_spa) = @http.get("\{base_url}/")

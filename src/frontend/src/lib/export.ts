@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx'
 import { getIsoWeekday } from '@/lib/dates'
 import type { DutyAssignment } from '@/lib/types'
 
@@ -40,7 +39,10 @@ function computeColWidths(
  * 1. 「排班明细」：日期、星期、排班组、班次、时段、主值班人、备值班人、来源、备注
  * 2. 「值班统计汇总」：排班组、成员、主值班次数、备值班次数、合计次数
  */
-export function buildScheduleXlsxBase64(rows: Array<DutyAssignment>): string {
+export async function buildScheduleXlsxBase64(
+  rows: Array<DutyAssignment>,
+): Promise<string> {
+  const XLSX = await import('xlsx')
   // Sheet 1: 排班明细
   const detailHeaders: Array<string | number> = [
     '日期',

@@ -11,6 +11,7 @@ import type {
  */
 export const swrCache = {
   assignments: new Map<string, Array<DutyAssignment>>(),
+  assignmentsFetchedAt: new Map<string, number>(),
   swaps: new Map<string, Array<SwapRequestRecord>>(),
   handovers: null as Array<HandoverRecord> | null,
   reminder: null as { config: ReminderConfig; botReady: boolean } | null,

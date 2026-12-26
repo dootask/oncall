@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import {
   ArrowLeftRight,
   Calendar,
@@ -8,13 +8,12 @@ import {
   Users,
 } from 'lucide-react'
 import { CalendarPanel } from '@/components/CalendarPanel'
-import { SchedulesPanel } from '@/components/SchedulesPanel'
-import { SwapsHandoverPanel } from '@/components/SwapsHandoverPanel'
 import { api } from '@/lib/api'
 import type { MeResponse } from '@/lib/api'
-import { isValidYmd } from '@/lib/dates'
-import { showToast, useDooTask } from '@/lib/dootask'
+import { addDaysYmd, getWeekStart, isValidYmd, todayYmd } from '@/lib/dates'
+import { getAppTokenSafe, showToast } from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
+import { swrCache } from '@/lib/swr-cache'
 import type {
   CurrentOncallEntry,
   DutyAssignment,
@@ -23,22 +22,55 @@ import type {
 
 type TabKey = 'calendar' | 'swaps' | 'schedules'
 
+const loadSwapsPanel = () =>
+  import('@/components/SwapsHandoverPanel').then((m) => ({
+    default: m.SwapsHandoverPanel,
+  }))
+const loadSchedulesPanel = () =>
+  import('@/components/SchedulesPanel').then((m) => ({
+    default: m.SchedulesPanel,
+  }))
+
+const SwapsHandoverPanel = lazy(loadSwapsPanel)
+const SchedulesPanel = lazy(loadSchedulesPanel)
+
+function readInitialDeepLink(): {
+  tab: TabKey
+  date?: string
+  scheduleId?: string
+} {
+  if (typeof window === 'undefined') return { tab: 'calendar' }
+  const sp = new URLSearchParams(window.location.search)
+  const tabParam = sp.get('tab')
+  const dateParam = sp.get('date')
+  const schedParam = sp.get('schedule')
+  const tab: TabKey =
+    tabParam === 'swaps' || tabParam === 'schedules' ? tabParam : 'calendar'
+  return {
+    tab,
+    date: dateParam && isValidYmd(dateParam) ? dateParam : undefined,
+    scheduleId: schedParam || undefined,
+  }
+}
+
+const tabSuspenseFallback = (
+  <div className="space-y-3">
+    <div className="h-28 animate-pulse rounded-2xl bg-block" />
+    <div className="h-64 animate-pulse rounded-2xl bg-block" />
+  </div>
+)
+
 export function OncallWorkspace() {
   const { t } = useLocale()
-  const { status: hostStatus } = useDooTask()
+  const [deepLink] = useState(readInitialDeepLink)
 
   const [me, setMe] = useState<MeResponse | null>(null)
-  const [activeTab, setActiveTab] = useState<TabKey>('calendar')
+  const [activeTab, setActiveTab] = useState<TabKey>(deepLink.tab)
   const [pendingSwapCount, setPendingSwapCount] = useState(0)
   const [schedules, setSchedules] = useState<Array<ScheduleGroup>>([])
   const [currentOncall, setCurrentOncall] = useState<Array<CurrentOncallEntry>>(
     [],
   )
-
-  const [initialDate, setInitialDate] = useState<string | undefined>()
-  const [initialScheduleId, setInitialScheduleId] = useState<
-    string | undefined
-  >()
 
   const [prefillSwapAssignment, setPrefillSwapAssignment] =
     useState<DutyAssignment | null>(null)
@@ -50,38 +82,16 @@ export function OncallWorkspace() {
   const [createSwapTrigger, setCreateSwapTrigger] = useState(0)
   const [createScheduleTrigger, setCreateScheduleTrigger] = useState(0)
 
-  // 启动时消费一次 URL 深链参数（?tab=...&date=...&schedule=...），随后 replaceState 清理
+  // 启动时清理已消费的一次性 URL 深链参数（?tab=...&date=...&schedule=...&swapId=...）
   useEffect(() => {
     if (typeof window === 'undefined') return
     const url = new URL(window.location.href)
-    const tabParam = url.searchParams.get('tab')
-    const dateParam = url.searchParams.get('date')
-    const schedParam = url.searchParams.get('schedule')
     let changed = false
-
-    if (
-      tabParam &&
-      (tabParam === 'calendar' ||
-        tabParam === 'swaps' ||
-        tabParam === 'schedules')
-    ) {
-      setActiveTab(tabParam)
-      url.searchParams.delete('tab')
-      changed = true
-    }
-    if (dateParam && isValidYmd(dateParam)) {
-      setInitialDate(dateParam)
-      url.searchParams.delete('date')
-      changed = true
-    }
-    if (schedParam) {
-      setInitialScheduleId(schedParam)
-      url.searchParams.delete('schedule')
-      changed = true
-    }
-    if (url.searchParams.has('swapId')) {
-      url.searchParams.delete('swapId')
-      changed = true
+    for (const key of ['tab', 'date', 'schedule', 'swapId']) {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key)
+        changed = true
+      }
     }
     if (changed) {
       window.history.replaceState({}, '', url.pathname + url.search + url.hash)
@@ -107,10 +117,53 @@ export function OncallWorkspace() {
     }
   }, [])
 
+  // 首屏并行初始化：单次获取 getAppToken 后，并行发起 /api/me 与首屏核心列表/日历数据，彻底消除串行瀑布流
   useEffect(() => {
-    if (hostStatus === 'loading') return
-    void refreshCore()
-  }, [hostStatus, refreshCore])
+    let cancelled = false
+    async function bootParallel() {
+      try {
+        await getAppTokenSafe()
+        const ws = getWeekStart(deepLink.date || todayYmd())
+        const we = addDaysYmd(ws, 6)
+        const schedFilter = deepLink.scheduleId || 'all'
+        const cacheKey = `${ws}:${we}:${schedFilter}`
+
+        const [meRes, schedRes, curRes, assignRes] = await Promise.all([
+          api.getMe(),
+          api.listSchedules(false),
+          api.getCurrentOncall(),
+          api.listAssignments({
+            start: ws,
+            end: we,
+            scheduleId: deepLink.scheduleId,
+          }),
+        ])
+        if (cancelled) return
+        swrCache.assignments.set(cacheKey, assignRes.items)
+        swrCache.assignmentsFetchedAt.set(cacheKey, Date.now())
+        setMe(meRes)
+        setPendingSwapCount(meRes.pendingSwapCount)
+        setSchedules(schedRes.items)
+        setCurrentOncall(curRes.items)
+      } catch (err) {
+        if (!cancelled) {
+          await showToast(
+            'error',
+            err instanceof Error ? err.message : '加载数据失败',
+          )
+        }
+      }
+    }
+    void bootParallel()
+    return () => {
+      cancelled = true
+    }
+  }, [deepLink.date, deepLink.scheduleId])
+
+  const prefetchTab = (key: TabKey) => {
+    if (key === 'swaps') void loadSwapsPanel()
+    else if (key === 'schedules') void loadSchedulesPanel()
+  }
 
   const tabs: Array<{
     key: TabKey
@@ -211,6 +264,8 @@ export function OncallWorkspace() {
                 <button
                   key={tb.key}
                   type="button"
+                  onMouseEnter={() => prefetchTab(tb.key)}
+                  onFocus={() => prefetchTab(tb.key)}
                   onClick={() => setActiveTab(tb.key)}
                   className={`inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] transition-all duration-150 ${
                     active
@@ -246,6 +301,7 @@ export function OncallWorkspace() {
               <button
                 key={tb.key}
                 type="button"
+                onTouchStart={() => prefetchTab(tb.key)}
                 onClick={() => setActiveTab(tb.key)}
                 className={`inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] transition-all duration-150 ${
                   active
@@ -268,17 +324,14 @@ export function OncallWorkspace() {
       {/* 主体内容：移动端 pt-0 px-4（承接顶栏/页签栏 12px 下边距），桌面端 md:pt-4 md:px-6（与顶栏左边缘 24px 齐平） */}
       <main className="oc-safe-bottom w-full flex-1 px-4 pt-0 md:px-6 md:pt-4">
         {!me ? (
-          <div className="space-y-3">
-            <div className="h-28 animate-pulse rounded-2xl bg-block" />
-            <div className="h-64 animate-pulse rounded-2xl bg-block" />
-          </div>
+          tabSuspenseFallback
         ) : activeTab === 'calendar' ? (
           <CalendarPanel
             user={me.user}
             schedules={schedules}
             currentOncall={currentOncall}
-            initialDate={initialDate}
-            initialScheduleId={initialScheduleId}
+            initialDate={deepLink.date}
+            initialScheduleId={deepLink.scheduleId}
             autoGenTrigger={autoGenTrigger}
             onRefreshAll={refreshCore}
             onOpenSwapForAssignment={(asgn) => {
@@ -291,26 +344,30 @@ export function OncallWorkspace() {
             }}
           />
         ) : activeTab === 'swaps' ? (
-          <SwapsHandoverPanel
-            user={me.user}
-            schedules={schedules}
-            prefillSwapAssignment={prefillSwapAssignment}
-            prefillHandoverAssignment={prefillHandoverAssignment}
-            createSwapTrigger={createSwapTrigger}
-            onClearPrefill={() => {
-              setPrefillSwapAssignment(null)
-              setPrefillHandoverAssignment(null)
-            }}
-            onPendingCountChange={setPendingSwapCount}
-            onScheduleMutated={refreshCore}
-          />
+          <Suspense fallback={tabSuspenseFallback}>
+            <SwapsHandoverPanel
+              user={me.user}
+              schedules={schedules}
+              prefillSwapAssignment={prefillSwapAssignment}
+              prefillHandoverAssignment={prefillHandoverAssignment}
+              createSwapTrigger={createSwapTrigger}
+              onClearPrefill={() => {
+                setPrefillSwapAssignment(null)
+                setPrefillHandoverAssignment(null)
+              }}
+              onPendingCountChange={setPendingSwapCount}
+              onScheduleMutated={refreshCore}
+            />
+          </Suspense>
         ) : (
-          <SchedulesPanel
-            user={me.user}
-            schedules={schedules}
-            createScheduleTrigger={createScheduleTrigger}
-            onRefresh={refreshCore}
-          />
+          <Suspense fallback={tabSuspenseFallback}>
+            <SchedulesPanel
+              user={me.user}
+              schedules={schedules}
+              createScheduleTrigger={createScheduleTrigger}
+              onRefresh={refreshCore}
+            />
+          </Suspense>
         )}
       </main>
     </div>
