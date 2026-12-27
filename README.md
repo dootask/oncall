@@ -3,7 +3,10 @@
 Replace manual shift spreadsheets with automated rotation calendars, self-service swap approvals, handover logs, and reminders.
 
 <!-- github-only-start -->
-![On-Call & Shift Center Preview](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="On-Call & Shift Center Preview" src="docs/preview.png">
+</picture>
 <!-- github-only-end -->
 
 ## Key Features

@@ -3,7 +3,10 @@
 告别手工维护排班表格，自动生成周期轮值日历，支持成员自助调班、班次交接记录与机器人上岗提醒。
 
 <!-- github-only-start -->
-![值班排班与轮值中心界面预览](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="值班排班与轮值中心界面预览" src="docs/preview.png">
+</picture>
 <!-- github-only-end -->
 
 ## 核心功能
